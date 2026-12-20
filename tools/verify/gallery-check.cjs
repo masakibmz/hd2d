@@ -1,0 +1,63 @@
+// Offline smoke test for the two local HTML reports. Uses a disposable profile.
+const {chromium}=require("playwright")
+const assert=require("node:assert/strict")
+const path=require("node:path"),fs=require("node:fs")
+const {pathToFileURL}=require("node:url")
+const project=path.resolve(__dirname,"../..")
+const gallery=path.resolve(project,"实机照片/R9/定版/实机图录.html")
+const work=path.resolve(project,"制作记录/R9/定版")
+const errors=[]
+async function run(){
+  const browser=await chromium.launch({channel:"chrome",headless:true,args:["--mute-audio","--disable-background-networking"]})
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:"reduce"})
+    page.on("pageerror",e=>errors.push(e.message))
+    page.on("requestfailed",r=>{
+      if(!r.failure().errorText.includes("ABORTED")) errors.push(r.url()+" "+r.failure().errorText)
+    })
+    await page.goto(pathToFileURL(gallery).href)
+    await page.evaluate(()=>document.fonts.ready)
+    await page.waitForFunction(()=>document.querySelector("video").duration>80)
+    assert.equal(await page.locator("#sky button").count(),4)
+    await page.screenshot({path:path.join(work,"图录首页.png")})
+    for(const t of ["晴昼","烟雨","月夜","暮秋黄昏"]){
+      await page.getByRole("button",{name:t,exact:true}).click()
+      await page.waitForFunction(t=>{const i=document.querySelector("#land");return i.complete&&i.naturalWidth===1920&&i.alt.includes(t)},t)
+    }
+    await page.locator("#jump button").filter({hasText:"数字 5"}).click()
+    await page.waitForFunction(()=>{const m=document.querySelector("video");return m.readyState>=3&&!m.paused&&m.currentTime>27.35&&m.currentTime<30})
+    await page.evaluate(()=>document.querySelector("video").pause())
+    await page.getByRole("button",{name:"四向换剑",exact:true}).click()
+    await page.locator("#list button").first().click()
+    await page.keyboard.press("ArrowRight")
+    assert.match(await page.locator("#which").textContent(),/背换剑2/)
+    await page.keyboard.press("Escape")
+    assert.equal(await page.locator("dialog").isVisible(),false)
+    await page.getByRole("button",{name:"剑谱与设置",exact:true}).click()
+    await page.evaluate(()=>document.querySelector("#book").scrollIntoView())
+    await page.waitForFunction(()=>[...document.querySelectorAll('#list img')].slice(0,12).every(i=>i.complete&&i.naturalWidth===1920))
+    await page.screenshot({path:path.join(work,"图录选页.png")})
+    await page.setViewportSize({width:390,height:844})
+    await page.evaluate(()=>scrollTo(0,0))
+    await page.screenshot({path:path.join(work,"图录窄屏.png")})
+    assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth))
+    await page.setViewportSize({width:1450,height:940})
+    await page.locator("nav").getByText("帧耗时").click()
+    await page.waitForSelector("#results tr")
+    await page.evaluate(()=>document.fonts.ready)
+    await page.screenshot({path:path.join(work,"帧耗时预览.png")})
+    for(const label of await page.locator("option").allTextContents()){
+      await page.selectOption("#take",label)
+      const href=await page.locator("#csv").getAttribute("href")
+      assert(fs.existsSync(path.resolve(work,href)))
+      assert((await page.locator("#results tr").count())>=5)
+      await page.locator("#plot").focus()
+      const prev=await page.locator("#track").textContent()
+      await page.keyboard.press("ArrowRight")
+      assert.notEqual(prev,await page.locator("#track").textContent())
+    }
+    assert.deepEqual(errors,[])
+    console.log("PASS gallery, 4 skies, chapter jump, frame viewer, narrow layout, charts, CSV links")
+  }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

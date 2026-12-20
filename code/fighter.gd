@@ -1,0 +1,174 @@
+extends AnimatedSprite3D
+## Shared SpriteFrames, sampled by the combat clock. Using play() with an
+## independent engine clock would advance through a pause or a parry freeze.
+const HERO=preload("res://assets/sprites/hero/frames.tres")
+const RIVAL=preload("res://assets/sprites/rival/frames.tres")
+const FORMS=[&"rise",&"return",&"drive",&"moon",&"thrust",&"release",&"execute"]
+const FACES=["_front","_side","_back","_side"]
+const CONTACT=[1,1,1,2,1,1,2]
+# Drawn poses and the intervening drawings. The three rings gate entries
+# 3, 8 and the full loop. No interpolation of the hand, steel or clothing.
+const PULL=[0,-1,1,2,-2,-3,3,-4,4,-5,5,-6]
+const MARK_STRIDE=12
+const METRES=.02625
+var atlas:Texture2D
+var grid:Vector2i
+var pivot:Vector2i
+var cell=Vector4.ZERO
+var grip=Vector2.ZERO
+var tip=Vector2.ZERO
+var fingers=Vector2.ZERO
+var feet=[Vector2.ZERO,Vector2.ZERO]
+var hip=Vector2.ZERO
+var clip:StringName=&""
+var look=-1
+var samples=0
+var _marks:Dictionary
+var _track:PackedInt32Array
+
+func configure(rival:bool):
+	sprite_frames=RIVAL if rival else HERO
+	pivot=sprite_frames.get_meta("sole")
+	atlas=sprite_frames.get_frame_texture(&"idle_front",0).atlas
+	grid=Vector2i(atlas.get_size())/(pivot.x*2)
+	_marks=sprite_frames.get_meta("marks")
+	material_override.set_shader_parameter("sprites",atlas)
+	_select(&"idle",0,0)
+
+func _mark(i:int)->Vector2:
+	return Vector2(_track[i],_track[i+1])
+
+func _select(key:StringName,which:int,face:int):
+	if look==face and clip==key and frame==which:return
+	if clip!=key or look!=face:
+		clip=key
+		look=face
+		animation=StringName(String(key)+FACES[face])
+		_track=_marks[animation]
+	flip_h=face==3
+	frame=which
+	var rect:Rect2=sprite_frames.get_frame_texture(animation,frame).region
+	var slot=rect.position/rect.size
+	cell=Vector4(slot.x,slot.y,grid.x,grid.y)
+	var j=frame*MARK_STRIDE
+	grip=_mark(j)
+	tip=_mark(j+2)
+	fingers=_mark(j+4)
+	feet[0]=_mark(j+6)
+	feet[1]=_mark(j+8)
+	hip=_mark(j+10)
+	samples+=1
+
+func steel_point(at_tip:bool,reference:Node3D=null)->Vector3:
+	var p=tip if at_tip else grip
+	var xf=reference.global_transform if reference else global_transform
+	# Marks refer to pixel centres. The sole is a cell boundary.
+	return xf*(Vector3((p.x+.5)*(-1. if flip_h else 1.),1.5-p.y-(pivot.y-pivot.x),0.)*pixel_size)
+
+func _travel(gait,armed:bool,clock:float):
+	var face=gait.face
+	if gait.phase!="":
+		var i=gait.phase_cell()
+		if gait.phase=="reverse":
+			# The first two drawings turn through the back of the coat.
+			face=gait.before if i<3 else gait.toward
+		var key=StringName(gait.phase+("_armed" if armed else ""))
+		_select(key,i,face)
+	elif gait.traveling:
+		var step=(&"run_armed" if armed else &"run") if gait.running else (&"walk_armed" if armed else &"walk")
+		_select(step,gait.column(8),face)
+	else:
+		_select(&"ready" if armed else &"idle",floori(clock*10.)%8,face)
+
+func _pull(progress:float,over:float,face:int):
+	if progress>=3.:
+		_select(&"full",floori(maxf(0.,over)*10.)%2,face)
+		return
+	var idx=floori(progress*3.) if progress<1. else (3+floori((progress-1.)*5.) if progress<2. else 8+floori((progress-2.)*4.))
+	var k=PULL[clampi(idx,0,PULL.size()-1)]
+	_select(&"charge" if k>=0 else &"tighten",k if k>=0 else -k-1,face)
+
+func _kneel(t:float,face:int):
+	if t<.25:_select(&"sink",floori(t*12.),face)
+	else:_select(&"kneel",floori((t-.25)*10.)%4,face)
+
+func _release(since:float,face:int,beats,count:int):
+	# Short releases leave from the last cut's shoulder position. The
+	# contact drawings are selected by the same offsets as the wave pool.
+	since+=.000001
+	if since<0.:_select(&"release",0,face)
+	elif count==1 and since>=.082:
+		_select(&"rise",mini(7,4+floori((since-.082)/.062)),face)
+	elif count==2 and since>=beats[1]+.082:
+		_select(&"return",mini(7,4+floori((since-beats[1]-.082)/.051)),face)
+	elif count==1 or since<beats[1]:_select(&"release",1,face)
+	elif count==2 or since<beats[2]:_select(&"release",2,face)
+	elif since<.227:_select(&"release",3,face)
+	else:_select(&"settle",int(since>=.287),face)
+
+func hero_pose(c):
+	var t:float=c.elapsed
+	var i=floori(t*12.+.000012)
+	var face=c.gait.face
+	if c.sit:
+		_select(&"sit",floori(c.cycle*10.)%8,face)
+		return
+	if c.duel and c.foe_move=="win":
+		_kneel(c.foe_time,face)
+		return
+	# On immediate actions an aim change must precede the contact drawing.
+	if c.state!="idle":face=c._dir_index(c.facing)
+	match c.state:
+		"swing","art":_select(FORMS[c.swing],mini(i,7),face)
+		"thrust":_select(&"thrust",mini(i,3),face)
+		"wave":_release(t-c.HIT[5],face,c.waves.BEATS,int(c.charge_echo))
+		"execute":
+			var hit=t-c.HIT[6]
+			_select(&"execute",mini(i,1) if hit<0. else mini(7,2+floori(hit/.081)),face)
+		"prime":_select(&"draw",mini(1,i),face)
+		"charge":
+			var q=c._charge_value()
+			if c.charge_limit==1 and c.charge==1:
+				if floori((t-c.CHIMES[0])*10.)%2==0:_select(&"charge",2,face)
+				else:_select(&"tighten",1,face)
+				return
+			if q<1.:q=clampf((t-c.Intent.TAP)/(c.CHIMES[0]-c.Intent.TAP),0.,1.)
+			_pull(q,t-c.CHIMES[2],face)
+		"dash":_select(&"dodge",mini(3,floori(t*4./.286)),face)
+		"guard":
+			if c.catch_time<.25:_select(&"bind",floori(c.catch_time*12.),face)
+			elif t<.25:_select(&"parry",mini(2,i),face)
+			else:_select(&"guard",floori((t-.25)*10.)%4,face)
+		"taiji":_select(&"taiji",mini(5,i),face)
+		"hit":_select(&"hurt",mini(2,i),face)
+		"sheathe":_select(&"sheathe",mini(2,i),face)
+		_:
+			var spiral=c.VORTEX_TIME-c.vortex
+			if spiral<.5 and not c.gait.traveling:_select(&"taiji",mini(5,floori(spiral*12.)),face)
+			else:_travel(c.gait,c.armed,c.cycle)
+
+func rival_pose(c):
+	var t:float=c.foe_time
+	var face=c._dir_index(c.enemy_dir)
+	var k:int=c.foe_form
+	var action=c.foe_move
+	if c.retreat and action=="pursue":
+		_select(&"dodge",mini(3,floori(t*4./.533)),c._dir_index(-c.enemy_dir))
+	elif action in ["defeat","broken"]:_kneel(t,face)
+	elif action=="stopped" and not (c.rival_bind!=Vector3.ZERO and t<c.FRAME):
+		_select(&"hurt",mini(2,floori(maxf(0.,t-(c.FRAME if c.rival_bind!=Vector3.ZERO else 0.))*12.)),face)
+	elif action=="tell":
+		var progress=t/c._windup()
+		if k==5:_pull(progress*3.,0.,face)
+		elif progress<.22:_select(&"ready",floori(t*10.)%8,face)
+		elif progress<.48:_select(FORMS[k],0,face)
+		else:_select(&"tell",k,face)
+	elif action=="recover" and c.foe_guard:
+		_select(&"guard",floori(t*10.)%4,face)
+	elif action in ["strike","stopped"] or (action=="recover" and t<.31):
+		var age=t+(.21 if action=="recover" else 0.)
+		if k==5:_release(age,face,c.waves.BEATS,1)
+		else:_select(FORMS[k],mini(3 if k==4 else 7,CONTACT[k]+floori(age*12.)),face)
+	elif c.foe_impact>.053:
+		_select(&"hurt",clampi(floori(-log(c.foe_impact)*.8),0,2),face)
+	else:_travel(c.foe_gait,true,c.cycle+.28)

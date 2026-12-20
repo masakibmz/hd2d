@@ -1,0 +1,78 @@
+; 《槐渡问剑》 · 第一章
+config_version=5
+
+[application]
+config/name="槐渡问剑"
+run/main_scene="res://scenes/Ferry.tscn"
+config/features=PackedStringArray("4.5", "Forward Plus")
+config/icon="res://assets/ui/seal.png"
+boot_splash/bg_color=Color(0.035, 0.049, 0.05, 1)
+boot_splash/image="res://assets/ui/seal.png"
+boot_splash/fullsize=false
+run/max_fps=144
+
+[audio]
+driver/mix_rate=48000
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=810
+window/size/window_width_override=1920
+window/size/window_height_override=810
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/vsync/vsync_mode=1
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+textures/default_filters/anisotropic_filtering_level=3
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
+environment/defaults/default_clear_color=Color(0.115,0.185,0.195,1)
+environment/ssao/quality=2
+camera/depth_of_field/depth_of_field_bokeh_quality=2
+camera/depth_of_field/depth_of_field_use_jitter=false
+
+[shader_globals]
+wind_clock={
+"type": "float",
+"value": 0.0
+}
+wetness={
+"type": "float",
+"value": 0.0
+}
+night={
+"type": "float",
+"value": 0.0
+}
+sunset={
+"type": "float",
+"value": 0.0
+}
+breeze={
+"type": "float",
+"value": 0.65
+}
+
+
+wind_velocity={
+"type": "vec2",
+"value": Vector2(0.79, 0.18)
+}
+wind_lag={
+"type": "vec2",
+"value": Vector2(0.76, 0.17)
+}
+wind_tail={
+"type": "vec2",
+"value": Vector2(0.72, 0.17)
+}
+
+wind_root={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

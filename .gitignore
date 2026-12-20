@@ -1,0 +1,22 @@
+# Godot 4 本机缓存与导出产物
+.godot/
+.mono/
+*.translation
+*.tmp
+*.log
+
+# 本机引擎与打包输出（超 GitHub 单文件 100MB 上限，另一台电脑直接用本机 Godot 打开即可）
+engine/
+build/
+
+# 历轮临时验收截图与大体积录屏（合计 > 3.3GB，不纳入版本库）
+screenshots/
+制作记录/
+实机照片/
+
+# Python / 系统临时文件
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini
