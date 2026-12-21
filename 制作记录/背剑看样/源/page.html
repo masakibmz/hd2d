@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>背剑图录 · 槐渡问剑  /  独立预览</title>
+<style>
+:root{
+ --gold:#e3c48d; --pale:#f5e7c9; --hair:#bda57940; --dim:#a1b1ab; --ink:#0b1417; --jade:#80e2cf;
+ --paper:#142023; --song:"华文中宋","SimSun","Songti SC",serif;
+ --kai:"KaiTi","STKaiti","Kaiti SC",serif;
+ --stage:clamp(334px,47vh,536px); --dye:var(--jade);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:14px/1.55 "Microsoft YaHei UI","PingFang SC",sans-serif;color:#e5e7de;
+ background:radial-gradient(ellipse at 9% -10%,#25443f52,transparent 47%),radial-gradient(ellipse at 92% 76%,#2a423d30,transparent 48%),#0b1316}
+button{font:inherit;color:inherit;cursor:pointer;border:0;margin:0;background:transparent;padding:0;transition:color .18s,background-color .18s,border-color .18s}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:hover{color:var(--pale)}
+button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+[hidden]{display:none!important}
+canvas{display:block;width:100%;height:100%}
+#book{max-width:1520px;margin:0 auto;padding:0 clamp(20px,3.5vw,56px) 22px}
+header,.brand,nav,.row,.tools,.settings,.phases,.rowleft,.buttons,.badge,.pill,.label,.key,.track,.keys,.topic{display:flex;align-items:center}
+header{justify-content:space-between;gap:18px;min-height:88px;margin-bottom:20px;border-bottom:1px solid var(--hair)}
+.brand{gap:14px}
+.seal{position:relative;display:grid;place-items:center;background:#a73c2f;color:#f9e4bc;font:24px/1 var(--kai);width:37px;height:40px;transform:rotate(-2deg);border-radius:3px 2px 6px 2px;box-shadow:inset 0 0 0 2px #af4637,inset 0 0 0 3px #f7edc59c}
+h1,h2,h3,p{margin:0;font-weight:normal}
+h1{font:bold clamp(28px,2.1vw,36px)/1.1 var(--kai);letter-spacing:.1em;color:var(--pale)}
+.brand small{display:block;color:#b9bdab;letter-spacing:.4em;font:13px/1.3 var(--song);margin:0 0 4px 2px}
+.tag{font:13px var(--song);letter-spacing:.1em;border:1px solid #bba57b72;color:#e2c592;padding:4px 7px;margin-left:3px;border-radius:2px}
+nav{align-self:stretch;gap:clamp(14px,3.15vw,52px)}
+nav button{height:100%;position:relative;color:#a9b6b1;font:600 clamp(17px,1.35vw,21px) var(--kai);letter-spacing:1px;padding:0 4px}
+nav button span{font:14px var(--song);color:#baab897d;padding-right:10px;vertical-align:2px}
+nav button[aria-pressed=true],nav button[aria-pressed=true] span{color:var(--gold)}
+nav button[aria-pressed=true]::before{content:'';position:absolute;inset:0 -3px -1px;border-bottom:2px solid var(--gold);background:linear-gradient(transparent 72%,#e4be720d)}
+nav button[aria-pressed=true]::after{content:"";position:absolute;width:7px;height:7px;bottom:-4px;left:calc(50% - 4px);background:var(--gold);transform:rotate(45deg)}
+main{display:grid;grid-template-columns:minmax(0,1.97fr) minmax(352px,1fr);gap:20px}
+#player,aside,.directions,.tracing,dialog{background:linear-gradient(118deg,#142326,#101a1e);border:1px solid var(--hair);border-radius:4px;overflow:hidden;box-shadow:0 10px 28px #03090926}
+.scene{position:relative;height:var(--stage);background:#121e21;isolation:isolate}
+.scene:before{content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(#05111599,transparent 19%,transparent 80%,#031116a8);box-shadow:inset 0 0 0 1px #ffffff08;z-index:1}
+#stage{cursor:pointer;touch-action:manipulation}
+.hud,.under{position:absolute;left:18px;right:18px;z-index:2;pointer-events:none;display:flex;align-items:center;justify-content:space-between}
+.hud{top:16px}.under{bottom:15px}
+.settings,.buttons,.keys,.pill,.key{gap:7px;pointer-events:auto}
+.pill,.key,.badge,.flow{background:#071417c7;border:1px solid #f3e0ad35;border-radius:3px;line-height:1}
+.pill{gap:0;padding:2px;font-size:13px}
+.pill button{height:26px;padding:0 10px;color:#c2cdc6;border-radius:2px}
+.pill button[aria-pressed=true]{background:#364340;color:#f6e3bd}
+.badge{gap:10px;font:16px var(--kai);padding:6px 12px;height:32px;letter-spacing:1px;color:var(--pale)}
+.badge i,.label i{font-style:normal;color:var(--dye)}
+.badge span{display:flex;align-items:center;gap:4px}
+.badge span+span{padding-left:10px;border-left:1px solid #c3bc9977}
+.flow{font-size:13px;color:#bcd0c6;padding:7px 13px;display:flex;gap:10px;align-items:center;line-height:16px}
+.flow strong{font:17px/16px Georgia;color:var(--pale)}
+.flow .marks{font-size:8px;display:flex;gap:5px;color:var(--dye);width:32px}
+.marks b{font-weight:400;transform:rotate(45deg);width:6px;height:6px;box-shadow:0 0 4px var(--dye);background:currentColor}
+.marks b.away{box-shadow:none;background:transparent;border:1px solid currentColor}
+.label{gap:11px;letter-spacing:1px;color:var(--pale);text-shadow:0 1px 4px #000,0 1px 8px #000}
+.label b{font:bold 22px var(--kai);color:var(--dye)}
+.label em{font-style:normal;font-size:12px;color:#f1e5c9}
+#controls{padding:9px 19px 14px;border-top:1px solid var(--hair)}
+.scrub{height:25px;position:relative;display:flex;align-items:center;--pc:0%}
+#rail{position:absolute;inset:auto 0;height:3px;border-radius:5px;background:linear-gradient(to right,var(--gold) var(--pc),#405250 var(--pc))}
+#rail span{position:absolute;width:2px;height:9px;top:-3px;background:#e8d7b38f}
+input[type=range]{margin:0;width:100%;height:25px;appearance:none;background:none;position:relative;cursor:pointer;z-index:2}
+input[type=range]::-webkit-slider-thumb{appearance:none;border:1px solid var(--gold);background:var(--pale);border-radius:1px;width:10px;height:10px;box-shadow:0 0 6px #e3c48d70;transform:rotate(45deg)}
+input[type=range]::-moz-range-thumb{background:var(--pale);border:1px solid var(--gold);width:9px;height:9px;transform:rotate(45deg)}
+.row,.tools{justify-content:space-between;gap:12px}
+.tools{min-height:43px}
+.icon{display:inline-flex;align-items:center;justify-content:center;height:33px;width:33px;border-radius:4px;color:#c1cdc6;flex:none}
+.icon:hover,.phases button:hover,.track button:hover,.more:hover{color:var(--pale);background:#efeac711}
+.icon[aria-pressed=true]{color:var(--gold);background:#d7b56b12}
+#play{border-radius:50%;background:var(--gold);color:#152023;width:37px;height:37px}
+#play:hover{background:var(--pale)}
+#clock{font:13px Consolas,monospace;color:#bdc9c1;white-space:nowrap;padding-left:6px;letter-spacing:.03em}
+#clock b{color:#f0e6cc;font-weight:normal}
+#speed{background:#0e181b;border-color:#81928d47}
+#speed button{min-width:47px;font:13px Arial,sans-serif;padding:0 8px}
+#speed button[aria-pressed=true]{color:var(--gold);background:#c39c6626}
+.phases{gap:6px;margin-top:8px}
+.phases button{flex:1;color:#b7c7c0;border:1px solid #a5b3a72e;border-radius:2px;font-size:13px;height:30px;white-space:nowrap}
+.phases button[aria-pressed=true]{border-color:#c6ac708c;background:#ad875917;color:var(--gold)}
+aside{display:flex;flex-direction:column}
+.row{padding:0 20px;min-height:55px}
+.topic{gap:12px}
+h2{font:bold 21px var(--kai);letter-spacing:2px;color:var(--pale)}
+.more{font-size:13px;color:var(--gold);padding:5px 6px}
+.more svg{margin-right:6px;width:16px}
+#forge{flex:1;display:grid;grid-template-rows:repeat(3,1fr)}
+.blade{position:relative;overflow:hidden;border-top:1px solid #ffffff16;display:flex;flex-direction:column;align-items:stretch;justify-content:center;text-align:left;padding:9px 4.4% 10px;gap:4px;background:linear-gradient(105deg,#06151b77,#07131a38)}
+.blade:hover,.blade[aria-pressed=true]{background:linear-gradient(97deg,color-mix(in srgb,var(--color) 8%,#102022),#0e191d)}
+.blade[aria-pressed=true]:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--color)}
+.blade[aria-pressed=true] .swatch:after{margin-left:auto;content:"当前";color:var(--color);font-size:12px}
+.swatch{display:flex;align-items:center;gap:10px}
+.swatch b{font:bold 23px var(--kai);letter-spacing:3px;color:var(--color)}
+.swatch small{font:14px var(--song);letter-spacing:2px;color:#c1c9bb}
+.sample{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;height:clamp(39px,5.1vh,67px);gap:8px}
+.sample span,.hint{color:var(--dim);font-size:12px;white-space:nowrap}
+.sample canvas{height:auto;aspect-ratio:8/1;max-height:100%}
+.directions,.tracing{margin-top:19px}
+.directions .row,.tracing .row{min-height:45px;gap:10px}
+.directions .topic{gap:14px}
+.hint strong{font-weight:400;color:#dfd5b8}
+#directions{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:0 13px 10px;gap:4px}
+.dir{min-width:0;display:flex;flex-direction:column;align-items:center;position:relative;padding:0 0 5px;border-radius:3px;color:#adbbb8;font-size:13px;border:1px solid transparent}
+.dir canvas{height:157px}
+.dir span{line-height:20px}.dir b{font:16px/1 Arial;padding-right:7px}
+.dir[aria-pressed=true],.dir:hover{background:linear-gradient(#cfb27408,#d4b96a14);color:var(--gold);border-color:#e0c69167}
+.tracing{padding:0 0 9px}
+.track{margin:0 18px;gap:8px;min-height:40px;border-top:1px solid #bed5bc1a}
+.track button{flex:1;border-radius:2px;padding:3px;color:#b9c8c3;font-size:13px}
+.track span{margin-left:7px;font:12px Consolas,monospace;color:#96a69d}
+.track .picked,.track button[aria-pressed=true]{color:var(--dye);background:#8eaeb421}
+.track .single{flex:0 0 65px;font:bold 17px var(--kai);color:#ebdabc}
+.track output{flex:0 0 56px;text-align:center;font-size:13px;color:var(--gold)}
+footer{margin-top:15px;display:flex;justify-content:space-between;gap:12px;align-items:center;color:#97a8a4;font-size:12px}
+kbd{font:13px inherit;padding:1px 4px;margin:0 4px;background:#ffffff06;border:1px solid #afaf9e36;border-radius:3px;color:#b6c4be}
+dialog{color:#ecdfc2;max-width:min(94vw,1200px);width:100%;padding:0;max-height:94vh;overflow:auto;border-color:#a68b60}
+dialog::backdrop{background:#02090ce8;backdrop-filter:blur(6px)}
+dialog .row{border-bottom:1px solid var(--hair);min-height:64px}
+#choose{gap:6px}
+#inspect{padding:20px 4%;background:radial-gradient(ellipse,#223336,#0c171a 90%);display:flex;flex-direction:column;gap:8px}
+#inspect canvas{height:auto;aspect-ratio:6/1}
+#actualBlades{display:flex;align-items:center;justify-content:center;gap:28px;padding:13px;color:var(--dim)}
+#actualBlades canvas{width:110px;height:34px}
+#error{padding:30px;color:#e9a38e}
+@media(max-height:820px) and (min-width:1000px){
+  :root{--stage:clamp(294px,44vh,364px)}
+  header{min-height:71px;margin-bottom:14px}.row{min-height:43px}
+  #controls{padding:5px 15px 11px}
+  .directions,.tracing{margin-top:14px}
+  .sample{height:clamp(32px,4.8vh,40px)}
+  .directions .row,.tracing .row{min-height:40px}
+}
+@media(max-width:1150px){
+  main{grid-template-columns:minmax(0,1.75fr) minmax(305px,1fr);gap:14px}
+  #book{padding:0 20px 22px}.buttons{gap:3px}#controls{padding-left:13px;padding-right:13px}
+  .dir canvas{height:139px}.hud,.under{left:13px;right:13px}
+  .swatch b{font-size:21px}
+}
+@media(max-width:970px){
+  :root{--stage:clamp(306px,46vw,408px)}
+  header{flex-direction:column;align-items:flex-start;gap:8px;margin:16px 0}
+  .brand{width:100%}.tag{margin-left:auto}nav{justify-content:space-between;gap:8px}nav button{height:42px}
+  main{display:flex;flex-direction:column}#forge{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr}.blade{padding:10px;gap:3px}.sample{height:34px;gap:3px;grid-template-columns:28px minmax(0,1fr)}
+  .row{min-height:46px;padding:0 14px}#directions{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .hint span{display:none}.swatch{gap:5px}.swatch b{font-size:19px}
+  .tracing,.directions{margin-top:14px}
+  .track{gap:2px;margin:0 9px}
+  .track .single{flex-basis:44px}.track output{flex-basis:40px}
+  .keys{display:none}
+}
+@media(max-width:660px){
+  #book{padding:0 10px 16px}header{margin-bottom:12px}nav button{font-size:16px;letter-spacing:0;padding:0 2px}nav button span{display:none}
+  .brand small{font-size:12px}.brand{gap:10px}h1{font-size:25px}.seal{width:34px;height:37px}
+  #forge{grid-template-columns:1fr;grid-template-rows:repeat(3,1fr)}
+  .blade{padding:10px 16px}.sample{height:39px;grid-template-columns:32px minmax(0,1fr)}
+  .pill button{font-size:12px;padding:0 7px;height:24px}.settings{gap:4px}
+  .hud,.under{left:9px;right:9px}.hud{top:9px}.under{bottom:10px}
+  .badge{height:30px;padding:5px 7px;font-size:14px;gap:5px}.badge span+span{padding-left:6px}
+  .flow{font-size:12px;gap:7px;padding:6px}
+  .flow .marks{display:none}.label{gap:8px}.label b{font-size:19px}
+  #controls{padding:6px 9px 11px}.tools{flex-wrap:wrap;gap:5px}
+  .tools .settings{margin-left:auto}#speed button{min-width:35px;padding:0 3px;font-size:12px}
+  .phases{gap:3px}.phases button{font-size:12px}.icon{width:28px}#play{height:32px;width:32px}
+  #clock{font-size:11px;padding-left:3px;letter-spacing:0}
+  h2{font-size:18px}.hint{font-size:11px;white-space:normal}
+  .row{padding:0 10px}.topic{gap:7px}#directions{padding:0 4px 7px;gap:0}.dir canvas{height:99px}
+  .dir span{font-size:12px}#actualBlades{gap:6px;flex-wrap:wrap}.directions .topic{gap:7px}
+  .track button{font-size:12px;height:45px}.track span{margin:2px 0 0;display:block;font-size:10px}.track .single{flex-basis:31px;font-size:15px}
+  .tracing .row{flex-wrap:wrap;padding:8px 10px}.track output{flex-basis:29px}
+  #inspect{padding:23px 15px;gap:14px}dialog .row{flex-wrap:wrap;padding:10px;gap:6px}
+  dialog .hint{display:none}#choose button{padding:0 6px}
+  footer{justify-content:center;text-align:center}
+}
+@media(max-width:490px){.tools .settings{width:100%;justify-content:space-between}.buttons{width:100%;justify-content:space-between}.label em{display:none}#speed button{min-width:45px}.more{padding:3px}.badge{font-size:13px}#stage{height:100%}.directions .topic .hint{display:none}}
+</style>
+</head>
+<body>
+<div id="book">
+<header>
+ <div class="brand"><div class="seal" aria-hidden="true">槐</div><div><small>槐渡问剑</small><h1>背剑图录</h1></div><span class="tag">独立预览</span></div>
+ <nav id="modes" aria-label="动作"></nav>
+</header>
+<div id="error" hidden></div>
+<main>
+ <section id="player" aria-label="动作预览">
+  <div class="scene">
+   <canvas id="stage" aria-label="人物和飞剑，点按可暂停或继续"></canvas>
+   <div class="hud"><div class="badge"><span id="bearing"></span><span id="action"></span></div>
+    <div class="settings">
+     <div class="pill" id="light"><button>石坪</button><button>暗底</button></div>
+     <div class="pill" id="size"><button>近看</button><button>原寸</button></div>
+    </div>
+   </div>
+   <div class="under">
+     <div class="label"><b id="steel"></b><em id="legend"></em></div>
+     <div class="flow"><span class="marks"><b></b><b></b><b></b></span>在背 <strong id="onBack">3</strong> 在外 <strong id="away">0</strong></div>
+   </div>
+  </div>
+  <div id="controls">
+   <div class="scrub"><div id="rail"></div><input type="range" id="time" min="0" value="0" step="1" aria-label="动作进度"></div>
+   <div class="tools">
+    <div class="buttons">
+     <button class="icon" id="play" title="播放 / 暂停（空格）"></button>
+     <button class="icon" id="prev" title="上一帧（←）"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5 8.5 12 18 19Z"/></svg></button>
+     <button class="icon" id="next" title="下一帧（→）"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5l9.5 7L6 19Z"/></svg></button>
+     <button class="icon" id="restart" title="从头播放"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.8 8M3 4v6h6"/></svg></button>
+     <output id="clock"></output>
+    </div>
+    <div class="settings">
+     <div class="pill" id="distance" hidden><button>远桩</button><button>近桩</button></div>
+     <div class="pill" id="speed"><button>0.25×</button><button>0.5×</button><button>1×</button></div>
+     <button class="icon" id="loop" title="循环播放"><svg viewBox="0 0 24 24"><path d="m15 3 3 3-3 3M18 6H7q-4 0-4 5v2m6 8-3-3 3-3m-3 3h11q4 0 4-5v-2"/></svg></button>
+    </div>
+   </div>
+   <div id="beats" class="phases" aria-label="关键画面"></div>
+  </div>
+ </section>
+ <aside>
+  <div class="row"><h2>灵剑</h2><button class="more" id="zoom"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6M7 10h6"/></svg>放大看剑</button></div>
+  <div id="forge" aria-label="更换剑色"></div>
+ </aside>
+</main>
+<section class="tracing" id="tracing" hidden>
+ <div class="row"><div class="topic"><h2>逐剑追踪</h2><span class="hint" id="origin"></span></div><span class="hint">点剑序跟随一把，点时刻停帧</span></div>
+ <div id="tracks"></div>
+</section>
+<section class="directions">
+ <div class="row"><div class="topic"><h2>八向行走</h2><span class="hint" id="scaleNote"></span></div><span class="hint" id="guide">点选朝向</span></div>
+ <div id="directions" aria-label="角色朝向"></div>
+</section>
+<footer><span class="keys"><kbd>空格</kbd>播放 / 暂停 <kbd>←</kbd><kbd>→</kbd> 逐帧 <kbd>1</kbd>–<kbd>4</kbd> 切换动作</span><span>独立看样 · 手中实剑另计 · 未接入游戏</span></footer>
+</div>
+<dialog id="detail">
+ <div class="row"><div class="topic"><h2>剑身细看</h2><span class="hint">刃长与刃宽约 12 ∶ 1</span></div>
+ <div class="pill" id="choose"><button>青萍</button><button>玄岳</button><button>残红</button></div>
+ <button id="close" class="icon" title="关闭（Esc）"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+ <div id="inspect"><span>常态</span><canvas></canvas><span>点亮</span><canvas></canvas></div>
+ <div id="actualBlades">游戏原寸 <canvas></canvas><canvas></canvas></div>
+</dialog>
+<script>
+'use strict';
+const ASSETS=/*ASSETS*/;
+/*PROGRAM*/
+</script>
+</body></html>

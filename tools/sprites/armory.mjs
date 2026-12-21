@@ -48,7 +48,7 @@ function fitting(k,id){
     k.dot(edge,4,-4,2,-2,1,2);k.dot(red,3,0,2,1);
   }
 }
-function makeSword(id){
+export function makeSword(id){
   return {
     stance:lowerGuard,
     point(hand,tip){
@@ -116,6 +116,9 @@ function makeSword(id){
     }
   };
 }
+// Drawing a preview may import the fittings. Only the command-line entry writes sockets.
+if(import.meta.main) bakeEquipment();
+function bakeEquipment(){
 const hash=createHash("sha256").update(readFileSync("assets/sprites/hero/hero_wuxia.png")).digest("hex");
 if(hash!=="04af2a807416e2cd2ab4d11c84643e8c071dd37b3614013d58f124967ad98ff0"){
   throw Error("This painter matches the shipped R9 poses. An external atlas needs its own socket masks.");
@@ -206,3 +209,4 @@ writeFileSync(dest+"/sockets.tres",[
   ''
 ].join("\n"));
 console.log({cells,changed,tiles:patches.length,w:sheet.w,h:sheet.h,floorCount});
+}

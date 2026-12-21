@@ -87,7 +87,7 @@ function painter(pic) {
     return area;
   };
 }
-export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)){
+export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival),compose=null){
   if(weapon)weapon.stance(d);
   const {body,view,wind:t,flow,twist,armed,move,aiming,low}=d;
   const side=view===1,back=view===2,front=view===0,sitting=body==="sit";
@@ -503,6 +503,15 @@ export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)
     k.dot(glint,3,-3,2,-1,4,0);
     k.dot(isRival?jade:red,3,0);
     palm(hand,true);
+  }
+  // Alternate whole-cel composition for isolated pose studies. The supplied
+  // marks, native brushes, atlas scale and one-pixel outline stay identical.
+  if(compose){
+    const marks={hand,tip,off,feet:[right,left],hip};
+    compose({pic,brush,P,marks,head,face,coat,collar,boot,streamer,
+      colors:{ink,seam,claret,blood,red,verm,bronze,brass,gold,blush2,skinShade,skin,ivory,bone}});
+    pic.border(ink);
+    return {pic,marks};
   }
   if(!back)looseHair();
   scarfEnds();
