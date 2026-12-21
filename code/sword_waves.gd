@@ -208,8 +208,7 @@ func tick(owner,dt:float):
 			continue
 		i+=1
 		if not w.fired:continue
-		# Only the outbound edge carries a broad crescent. On the way
-		# back it thins to the blade's own trail. Both share one hit test.
+		# A slotted sword already draws a continuous strip at the live tip.
 		if w.returning:
 			w.trail-=dt
 			if w.ordinal==0 and w.trail<=0. and dt>0. and owner.fx.sky:
@@ -218,7 +217,9 @@ func tick(owner,dt:float):
 			continue
 		var foot=owner._point(w.p,.055)
 		var strength=clampf(w.span/1.39,0.,1.)*(.52+.48*smoothstep(0.,.056,w.age))
-		if pool:
+		if w.slot>=0:
+			foot+=Vector3(w.axis.x,0.,w.axis.y)*EDGE_LEAD[w.ordinal]
+		elif pool:
 			# The opponent keeps an independent blue-grey cut up to the
 			# instant of reflection, when the player's pigment takes over.
 			var lead=.193 if w.hostile else EDGE_LEAD[2 if w.deflected else w.ordinal]

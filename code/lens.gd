@@ -178,6 +178,7 @@ func setup(library):
 # tracking below this shot, so a cancel or scene change has no stale zoom.
 var wrist=0.
 var vista=0.
+var descending=false
 var hush=0.
 var overcast=0.
 var stillness=0.
@@ -199,6 +200,9 @@ func action_shot(a,dt):
 	overcast=0.
 	stillness=0.
 	keep_both=a.duel
+	descending=false
+	var flash=0.
+	var landed=(f.move=="fall" and f.hit) or f.coda
 	if not photo and not a.ending():
 		match f.move:
 			"gather":
@@ -209,19 +213,24 @@ func action_shot(a,dt):
 				stillness=_beat(t,.088,.213,.362,.584)
 			"fall":
 				wrist=.47*_beat(t,0.,.129,.211,.433)
-				vista=_beat(t,.21,.419,.844,1.092)
+				descending=true
+				vista=smoothstep(.21,.419,t)
 				hush=_beat(t,.28,.457,.607,.753)
-				overcast=_beat(t,.027,.324,.669,.921)
+				overcast=smoothstep(.027,.304,t)
 				stillness=_beat(t,.383,.517,.605,.73)
-	if f.coda and not photo:
-		vista=1.-smoothstep(.116,.366,f.after)
+	if landed and not photo:
+		descending=true
+		var release=f.BEAT.fall[2]-f.BEAT.fall[0]
+		vista=1.-smoothstep(.16,release,f.after)
+		overcast=a.fx.fall_fade(f)
+		flash=.39*_beat(f.after-a.fx.SHATTER,-.012,.006,.018,.06)
 	if wrist>0. or vista>0.:
-		look_at_point=a._eye(f.aim,2.94 if f.move=="fall" or f.coda else 1.93)
+		look_at_point=a._eye(f.last_impact if landed else f.aim,1.39 if descending else 1.93)
 		wrist_point=a.hero.steel_point(false,a.shadow_caster).lerp(a._eye(a.pos,1.07+a.arc_height),.68)
 		if f.move=="gather":look_at_point=look_at_point.lerp(a._eye(f.start,1.77),.4)
 	var lift=1. if not photo and (f.heart>0. or f.move=="pass") else 0.
 	in_air=move_toward(in_air,lift,dt*(4.63 if lift else 3.95))
-	mat.set_shader_parameter("still_air",overcast)
+	mat.set_shader_parameter("still_air",Vector3(0.,overcast*.30,flash) if descending else Vector3(overcast,0.,0.))
 
 func activate(land):
 	wrist=0.
@@ -230,7 +239,8 @@ func activate(land):
 	in_air=0.
 	hush=0.
 	overcast=0.
-	mat.set_shader_parameter("still_air",0.)
+	descending=false
+	mat.set_shader_parameter("still_air",Vector3.ZERO)
 	L=land
 	_sky_written=Vector4.INF
 	wind.activate(land,mats)
@@ -534,7 +544,8 @@ func tick(dt,p,snap=false,fighting=false,opponent=Vector2.ZERO):
 			frame_distance=lerpf(frame_distance,minf(distance,near),wrist)
 		if vista>0.:
 			aim=aim.lerp(look_at_point,vista)
-			frame_distance=lerpf(frame_distance,clampf(13.45+.58*gap,14.5,23.),vista)
+			var reach=clampf(10.67+.48*gap,11.38,23.) if descending else clampf(13.45+.58*gap,14.5,23.)
+			frame_distance=lerpf(frame_distance,reach,vista)
 	cam.position=aim+FROM*frame_distance+jolt0
 	cam.rotation=Vector3(deg_to_rad(-34.),0,0)
 	var model=L.spot(p.x,p.y,.673)

@@ -1,7 +1,8 @@
 # Run under PowerShell on Windows. The invisible parent is never shown.
 # Do not use screen capture. The child renderer writes its own SubViewport.
-param([string]$Work=$env:HDWORK, [string]$FFmpeg='ffmpeg',[switch]$Film,[string]$Output=$env:HDSHOTS)
+param([string]$Work=$env:HDWORK, [string]$FFmpeg='ffmpeg',[switch]$Film,[switch]$Study,[string]$Output=$env:HDSHOTS)
 $ErrorActionPreference='Stop'
+if ($Study -and (!$Output -or $Film)) { throw 'Set HDSHOTS and HDWORK for the effects study.' }
 if (!$Work) { throw 'Set HDWORK to a new capture directory.' }
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $engine=Join-Path $root 'engine/Godot_v4.5.2-stable_win64.exe'
@@ -26,8 +27,13 @@ try {
     if(!$parentId -or $parent.Visible){throw 'No hidden parent.'}
     $opts=@('--path','.', '--wid', "$parentId", '--single-window', '--position','-5200,-4000',
         '--resolution','320x136', '--disable-render-loop', '--disable-vsync', '--fixed-fps','60',
-        '--log-file',"`"$log`"", '--quit-after','3000')
-    if($Film){ $opts+=@('--write-movie',"`"$mixer`"",'--script','tools/verify/r12_film.gd') }
+        '--log-file',"`"$log`"", '--quit-after',$(if($Study){'45000'}else{'3000'}))
+    if($Study){
+        $opts+=@('--audio-driver','Dummy','--script','tools/verify/sky_study.gd','--','--r12-practice')
+        if($env:HD_LITE){ $opts+='--lite' }
+        if($env:HD_VERBOSE){ $opts=@('--verbose')+$opts }
+    }
+    elseif($Film){ $opts+=@('--write-movie',"`"$mixer`"",'--script','tools/verify/r12_film.gd') }
     else{ $opts+=@('--audio-driver','Dummy','--script','tools/verify/r12_photos.gd') }
     $child=Start-Process -FilePath $engine -WorkingDirectory $root -ArgumentList $opts -WindowStyle Hidden -PassThru
     while(!$child.WaitForExit(250)){[System.Windows.Forms.Application]::DoEvents()}
@@ -36,6 +42,11 @@ try {
     $parent.Dispose()
 }
 $lines=Get-Content -Encoding utf8 -LiteralPath $log
+if($Study){
+    $lines | Select-String -Pattern 'BENCH|STUDY|ERROR|SCRIPT'
+    if(!($lines -match 'SKY STUDY .*failures=0') -or ($lines -match 'ERROR:')){throw "Study failed. See $log"}
+    return
+}
 if(!$Film){
     $lines | Select-String -Pattern "FRAME|R12 STILLS|ERROR|SCRIPT"
     if(!($lines -match 'R12 STILLS .*failures=0') -or ($lines -match 'ERROR:')){throw "Still checks failed. See $log"}

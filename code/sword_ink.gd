@@ -124,10 +124,17 @@ func ward(foot:Vector3,strength:float,remaining:float,flash:float):
 
 # The two contracting arcs at each note sit at the very point of the
 # corresponding suspended blade. They do not replace the combat clock.
+func chord(hilt:Vector3,hand:Vector3,opacity:float,flash:float):
+	# One taut string per lit hilt. Its far end follows the actual wrist cel.
+	hilt+=VIEW*maxf(0.,(hand-hilt).dot(VIEW)+.05)
+	hand+=VIEW*.025
+	_line(1,hilt,hand,.012,_c(PALE[style],opacity*(.76+.23*flash)))
+	if flash>.01:_shine(hilt.lerp(hand,flash),hand-hilt,.067,opacity,PALE[style])
+
 func socket(site:Vector3,line:Vector3,k:float,i:int,lit:float,flash:float,t:float,opacity:float):
 	var tip=site+line*k*.766
 	var cross_arm=VIEW.cross(line)
-	for j in 4:
+	for j in (1 if sky and sky.lite else 2):
 		var u=fposmod(t*(.53+.22*lit)+.71*j+.234*i,1.)
 		var bend=(.061+.115*u)*(-1. if j%2 else 1.)
 		var q=site-line*(.12+.73*u)*k+cross_arm*bend*sin(t*3.+i*1.68+.79*j+u*3.)
@@ -143,12 +150,13 @@ func pressure(p:Vector3,axis:Vector3,q:float,strength:float,inward=false):
 	var amount=(.071+(.394 if inward else .55)*(1.-pow(1.-part,2.)))*strength
 	var front=p+dir*((.029 if inward else .37)*q)
 	var fade=(1.-smoothstep(.15,1.,q))*_clear(p)
+	var n=7 if sky and sky.lite else 12
 	for i in 3:
 		var a0=i*TAU/3.+.48*q+.134*sin(i*4.123)
 		var prev=Vector3.ZERO
 		var edge=Vector3.ZERO
-		for j in 13:
-			var u=j/12.
+		for j in n+1:
+			var u=float(j)/n
 			var ang=a0+(1.64+.17*i)*u
 			var r=side*cos(ang)+(dir*.411+VIEW*.34)*sin(ang)
 			var pt=front+r*amount*(.87+.16*u+.048*sin(ang*3.))
@@ -183,8 +191,9 @@ func aftercut(p:Vector3,axis:Vector3,ordinal:int,back:float,t:float):
 		var side=1. if j==0 else -1.
 		var last=Vector3.ZERO
 		var w=Vector3.ZERO
-		for i in 17:
-			var s=i/16.
+		var n=9 if sky and sky.lite else 16
+		for i in n+1:
+			var s=float(i)/n
 			var drift=.074*sin(4.3*s+ordinal+t*7.3)
 			var height=side*(.269-.717*s+drift)+.148*sin(s*3.3+.8*ordinal)
 			var at=p-dir*(.03+s*reach*(1.-j*.18))+wing*height
@@ -194,7 +203,7 @@ func aftercut(p:Vector3,axis:Vector3,ordinal:int,back:float,t:float):
 				var torn=.6+.34*sin(i*1.67+t*23.+ordinal)
 				_quad(0,last-w*2.31,last+w*1.56,at+width*1.56,at-width*2.31,_c(DARK[2],.59*a))
 				_quad(1,last-w*.28,last+w*.47,at+width*.47,at-width*.28,_c(SILK[2],.81*a))
-				if i>2 and i<11:
+				if s>.125 and s<.6875:
 					_line(1,last+w*.16,at+width*.16,.009,_c(PALE[2],a*pulse*(.46+.53*torn)))
 				if torn>.45:_tri(1,last-w*1.71,last-w*2.13,at-width*1.43,_c(SILK[2],a*.74))
 			last=at
@@ -204,7 +213,7 @@ func undercurrent(p:Vector3,axis:Vector3,ordinal:int,t:float):
 	# Broken echoes on the paving. Sample the actual tread so no streak
 	# can bridge a step. These have no additive light or shadow caster.
 	var wing=axis.cross(Y)
-	for i in 4:
+	for i in (2 if sky and sky.lite else 4):
 		var v=sin(i*3.84+t*10.+ordinal)
 		var point=p-axis*(.247+i*.414)+wing*.153*v
 		point.y=_floor(point)+.017
@@ -235,6 +244,7 @@ func gather(hand:Vector3,tip:Vector3,level:float,flash:float,base:Vector3,finger
 		_diamond(1,q,wing*.011,line*.079,_c(SILK[style],sin(PI*u)*clear))
 	if level<.41:return
 	var rise=smoothstep(.42,1.07,level)
+	var n=9 if sky and sky.lite else 16
 	for j in 4:
 		var a=1.19+j*2.4+clock*(.91 if style!=2 else 1.68)
 		var head=fposmod(clock*(1.17+pull*.42)+.44*j,1.)
@@ -244,8 +254,8 @@ func gather(hand:Vector3,tip:Vector3,level:float,flash:float,base:Vector3,finger
 		var lift=_seg(base,a+1.93,.61,.28+.089*j)
 		var prev=start
 		var edge=Vector3.ZERO
-		for i in 16:
-			var f=(i+1.)/16.
+		for i in n:
+			var f=(i+1.)/n
 			var pt=start.bezier_interpolate(elbow,lift,end,f)
 			var energy=(1.-smoothstep(.0,.35,absf(f-head)))*rise
 			var w=VIEW.cross(pt-prev).normalized()*sin(f*PI)*(.006+.017*energy)

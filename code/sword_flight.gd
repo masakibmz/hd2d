@@ -310,7 +310,6 @@ func _strike(a):
 	last_impact=aim
 	after=0.
 	var center=a._eye(aim,.89)
-	var ink=a.fx.PALE[a.fx.style]
 	match move:
 		"pass":
 			pass_start=start
@@ -334,8 +333,6 @@ func _strike(a):
 			for i in 14:
 				var ray=Vector3.RIGHT.rotated(Vector3.UP,i*2.39996)
 				a.fx._leaf("bamboo",center+ray*.66,ray*(3.4+.111*i)+Vector3.UP*(1.+i%4),i-6.,.002*i)
-			a.fx.star(center,1.38,.156,ink)
-			a.fx.shimmer(center,ink,2.02)
 			_damage(a,aim,4.35,19.,21.,3)
 			a.pause_hit=.116
 			a.tremor.emit(.13)

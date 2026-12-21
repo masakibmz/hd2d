@@ -130,6 +130,7 @@ void fragment() {
 	edge *= (.34+.66*nicked)*(.8+.2*flash);
 	edge = max(edge,flash*hair(cut+nick,ridge_w*1.13,aa)*.96);
 	float shine = max(edge,shade_line);
+	if (wake) shine=max(shine,hair(d,.072,aa)*(.71+.27*s));
 	vec3 white = mix(p.silk,p.glint,.083+.36*edge+.55*flash);
 	float alpha = body+shine*(1.-body);
 	vec3 color = mix(ink,white,shine/(alpha+.0001));

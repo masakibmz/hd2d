@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>听潮坪 · 剑阵图录  |  槐渡问剑</title>
+<style>
+@font-face{font-family:brush;src:url("../../../assets/fonts/MaShanZheng-Regular.ttf")}
+@font-face{font-family:kai;src:url("../../../assets/fonts/LXGWWenKaiTC-Regular.ttf")}
+*{box-sizing:border-box}
+:root{--ink:#192e2d;--muted:#516462;--paper:#f4f0e4;--rule:#c7c4af;--red:#a03825;--jade:#1c4946}
+body{margin:0;background:linear-gradient(125deg,#e2ece5aa,transparent 47%),var(--paper);color:var(--ink);font:18px/1.5 kai,"Microsoft YaHei",serif;min-height:100vh}
+main{width:min(95%,1440px,max(1020px,151vh));margin:auto;padding:20px 0}
+header,nav,.line,footer,.tools,.tints,.sequence,.pager{display:flex;align-items:center;gap:12px}
+header,nav,.line,footer{justify-content:space-between}
+header{padding-bottom:16px;border-bottom:2px solid var(--ink)}
+header div{display:flex;align-items:center;gap:14px}
+b{background:var(--red);color:var(--paper);border:1px solid var(--paper);outline:1px solid var(--red);font:29px brush,serif;padding:5px 7px}
+h1{font:clamp(29px,3.1vw,45px)/1.2 brush,serif;margin:0;letter-spacing:.065em}
+small,.meta{font-size:15px;color:var(--muted);letter-spacing:.05em}
+button,a{font:inherit;color:inherit;cursor:pointer;transition:background-color .14s}
+button{background:none;border:1px solid transparent;padding:6px 11px}
+a{text-decoration-color:#7f8e89;text-underline-offset:4px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:hover{background:#d3dbcf}
+button[aria-pressed=true]{background:var(--jade);color:white}
+nav{margin:13px 0}
+.tools,.tints{gap:5px;flex-wrap:wrap}
+.tints button{padding:5px 12px;font-size:16px}
+.tints button:before{content:'';display:inline-block;transform:rotate(45deg);width:9px;height:9px;margin-right:9px;background:var(--swatch);box-shadow:0 0 0 1px #fff8}
+.tints button[aria-pressed=true]{background:var(--ink)}
+figure{position:relative;margin:0;background:#101e1f;border:1px solid var(--ink)}
+figure a{display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+figure img{display:block;width:100%;aspect-ratio:64/27;object-fit:contain}
+figure.sheet{background:#e4dfcd;border-color:var(--rule)}
+figure.sheet img{height:65vh;aspect-ratio:auto}
+.line{margin:14px 0;gap:16px}
+h2{font:27px/1.3 kai,serif;margin:0 0 3px;letter-spacing:.04em}
+p{margin:0;color:var(--muted)}
+.pager{gap:8px;flex-shrink:0}
+.pager button{font:22px serif;border-color:var(--rule);width:44px}
+.pager span{font-size:15px;min-width:66px;text-align:center;font-variant-numeric:tabular-nums}
+.sequence{gap:6px;align-items:stretch;overflow:auto;scrollbar-width:thin;padding:2px 0 5px}
+.sequence button{min-width:92px;flex:1 0 auto;font-size:16px;padding:4px 5px 6px;border-color:var(--rule)}
+.sequence button[aria-pressed=true]{color:var(--red);background:transparent;border-color:var(--red);box-shadow:inset 0 -3px var(--red)}
+.sequence button img{display:block;margin-bottom:5px;height:clamp(36px,4vw,63px);width:100%;object-fit:cover}
+.sequence button strong{display:block;font-weight:normal}
+footer{border-top:1px solid var(--rule);margin-top:13px;padding-top:12px;font-size:15px;color:var(--muted)}
+[hidden]{display:none}
+@media(max-width:820px){main{padding:14px 0}header{padding-bottom:9px}header small,.meta{display:none}body{font-size:16px}nav{margin:8px 0;flex-wrap:wrap;gap:7px}.tools button{padding:6px}.line{align-items:start;flex-wrap:wrap;margin:10px 0;gap:8px}h2{font-size:21px}.pager{margin-left:auto}.pager button{padding:3px 7px;width:38px}.sequence button{font-size:15px}footer{flex-wrap:wrap;gap:6px}figure.sheet img{height:auto;max-height:68vh}}
+@media(min-width:821px) and (max-height:1000px){
+ main{padding:12px 0;width:min(95%,1440px,max(930px,calc(237vh - 828px)))}
+ header{padding-bottom:8px}h1{font-size:37px}nav{margin:8px 0}
+ .line{margin:8px 0}.sequence button img{height:clamp(36px,5vh,58px)}
+ footer{margin-top:7px;padding-top:7px}figure.sheet img{height:60vh}
+}
+@media(max-width:540px){
+ .tools{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;width:100%;font-size:clamp(12px,3.7vw,16px)}
+ .tools button{padding:7px 0}.line .pager{margin-left:0}
+ .sequence{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+ .sequence button{min-width:0;font-size:14px}
+ .sequence:has(button:nth-child(9)){grid-template-columns:repeat(3,1fr)}
+ footer span{width:100%}footer{gap:7px}
+}
+</style>
+<main>
+  <header><div><b>剑</b><h1>听潮坪 · 剑阵图录</h1></div><small>槐渡问剑　/　御剑练习　·　实机留影</small></header>
+  <nav><div class="tools" aria-label="图集"></div><div class="tints" aria-label="剑色"></div><span class="meta"></span></nav>
+  <figure><a id="full" target="_blank" rel="noopener" aria-label="另开大图"><img id="screen" alt=""></a></figure>
+  <div class="line">
+    <div aria-live="polite"><h2></h2><p></p></div>
+    <div class="pager"><button id="prev" aria-label="上一张">←</button><span></span><button id="next" aria-label="下一张">→</button></div>
+  </div>
+  <div class="sequence" aria-label="选择画面"></div>
+  <footer><span>左右键切换　·　点画面看大图</span><a href="05_八向悬剑.jpg" target="_blank">八向全图</a><a href="06_一剑开天.jpg" target="_blank">开天四段</a><a href="04_改前改后.jpg" target="_blank">改前与改后</a></footer>
+</main>
+<script>
+const get=s=>document.querySelector(s)
+const colors=['青萍','玄岳','残红']
+const compass=['北','东北','东','东南','南','西南','西','西北']
+const groups=[
+ ['八向悬剑',['N','NE','E','SE','S','SW','W','NW'].map((d,i)=>['wing_'+d,compass[i], '三柄剑以肩背为轴，贴身同起同落。剑尖向外上方展开。'])],
+ ['听鸣蓄势',[
+   ['edge1','一刃','第 396 毫秒亮第一刃。起盾后，第一声破风在第 655 毫秒响起。'],
+   ['edge2','二刃','第 806 毫秒亮第二刃，细弦随持剑手移动。'],
+   ['wing_E','三刃','第 1,215 毫秒响第二声，第 1,219 毫秒亮第三刃。'],
+   ['rider','踏剑','按 3 开阵。踏剑时肩背三锋仍然跟随人物。']
+ ]],
+ ['出手追斩',[
+   ['ready#','实战视野','按 5 起盾，长按 R 或左键。此处保留实战机位与界面。'],
+   ['sweep#','离肩','第一柄剑化线飞出，另两柄还在等各自的出刃时点。'],
+   ['trail#','光尾','飞剑在前，曲线记录剑尖已经走过的路径。'],
+   ['pursuit#','踏浪追斩','轻点 2 掠过木桩。三道迟剑分次追到，人物已能继续出招。']
+ ]],
+ ['一剑开天',[
+   ['fall#_480','起势','地面剑阵在落点展开，画面渐暗，细剑从高处落下。'],
+   ['fall#_550','剑笼','十二柄细剑先后钉入阵纹。流畅模式保留八柄。'],
+   ['fall#_682','落剑','巨剑只在命中前 140 毫秒内现身。拖影沿下坠方向拉长。'],
+   ['fall#_733','入地','原判定时点为 728 毫秒，三分之一剑身没入石面。'],
+   ['fall#_868','停顿','剑身立定，碎晶和石刺从底部迸开，裂纹延伸到阵外。'],
+   ['fall#_932','绕锋','两道光带绕过剑脊，半径和缠绕角度各不相同。'],
+   ['fall#_1010','将碎','顿帧结束后，巨剑在地上停留约 0.3 秒。'],
+   ['fall#_1045','白闪','巨剑裂为晶片，白光短促闪过一次。'],
+   ['break#','收势','晶片向外飞散。压暗与剑阵已经退去，人物可以继续出招。']
+ ]],
+ ['并排对照',[
+   ['04_改前改后.jpg','改前与改后','同一练习场、同一输入时点。上两排为蓄势，下两排为开天。'],
+   ['01_悬剑对照.jpg','悬剑选帧','参考 05、08、06、01，比较肩背排布、光弦和飞行轨迹。'],
+   ['02_开天对照.jpg','开天选帧','参考 03、02、04、07、06，最后一排为实机白闪和碎晶。'],
+   ['03_三张总览对照.jpg','三张总览','参考取自《鸣潮》清宵战斗演示。右侧为听潮坪原生实机画面。']
+ ]]
+]
+let group=0,index=3,color=0
+function choice(parent,text,fn) {
+ const node=document.createElement('button')
+ node.textContent=text
+ node.onclick=fn
+ parent.append(node)
+ return node
+}
+groups.forEach(([name],i)=>choice(get('.tools'),name,()=>{group=i; index=0; render()}))
+colors.forEach((name,i)=>choice(get('.tints'),name,()=>{color=i; render()}).style.setProperty('--swatch',['#56ad9e','#d49a3f','#cc4e36'][i]))
+const path=id=>id.endsWith('.jpg')?id:'图/'+id.replace('#',color)+'.webp'
+const mark=(n,active)=>n.setAttribute('aria-pressed',String(active))
+function select(n) {
+ const rows=groups[group][1]
+ index=(n+rows.length)%rows.length
+ const [id,title,caption]=rows[index]
+ get('#full').href=path(id)
+ get('#screen').src=path(id)
+ get('#screen').alt=title
+ get('h2').textContent=(group===0?'朝向 · ':group===4?'':colors[group===1?0:color]+' · ')+title
+ get('p').textContent=caption
+ get('.pager span').textContent=(index+1)+' / '+rows.length
+ const strip=get('.sequence')
+ Array.from(strip.children).forEach((button,i)=>mark(button,i===index))
+ const button=strip.children[index]
+ if (button.offsetLeft-strip.offsetLeft < strip.scrollLeft || button.offsetLeft+button.offsetWidth-strip.offsetLeft > strip.scrollLeft+strip.clientWidth)
+   strip.scrollLeft=button.offsetLeft-strip.offsetLeft-(strip.clientWidth-button.offsetWidth)/2
+}
+function render(){
+ const [,rows]=groups[group]
+ const colored=group===2||group===3
+ get('.tints').hidden=!colored
+ get('.meta').hidden=colored
+ get('.meta').textContent=group===4?'点画面看大图':'青萍　/　1920 × 810'
+ get('figure').classList.toggle('sheet',group===4)
+ Array.from(get('.tools').children).forEach((b,i)=>mark(b,i===group))
+ Array.from(get('.tints').children).forEach((b,i)=>mark(b,i===color))
+ const strip=get('.sequence')
+ strip.replaceChildren()
+ rows.forEach(([id,title],i)=>{
+   const b=choice(strip,'',()=>select(i))
+   if(group!==4){const img=new Image();img.alt='';img.src=path(id);b.append(img)}
+   const s=document.createElement('strong');s.textContent=title;b.append(s)
+ })
+ select(index)
+}
+get('#prev').onclick=()=>select(index-1)
+get('#next').onclick=()=>select(index+1)
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault()
+   select(index+(e.key==='ArrowLeft'?-1:1))
+ }
+})
+render()
+</script>
+</html>

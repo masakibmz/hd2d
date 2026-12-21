@@ -10,7 +10,7 @@ uniform float grain_amount=.014;
 uniform vec3 tint=vec3(1.);
 uniform float tilt=0.;
 uniform float focus_y=.5;
-uniform float still_air=0.;
+uniform vec3 still_air=vec3(0.); // seal shadows, overcast, shatter flash
 float hash(vec2 p){
   return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));
 }
@@ -34,10 +34,12 @@ void fragment(){
     col=min(col,vec3(.753))+bright/(1.+.961*bright);
     col*=1.-wear*wear*edge;
     // Compress low values while preserving bright blades and attack tells.
-    float ink=still_air*(.29+.23*wear)*(1.-smoothstep(.22,.73,y));
+    float ink=still_air.x*(.29+.23*wear)*(1.-smoothstep(.22,.73,y));
     col*=vec3(1.)-ink*vec3(1.08,.95,.82);
     col+=vec3(.006,.009,.014)*(1.-col)*.82;
     col+=(hash(FRAGCOORD.xy)-.5)*grain_amount;
+    float dim=still_air.y*(1.-smoothstep(.39,.96,y));
+    col=mix(col*(1.-dim),vec3(1.),still_air.z);
     COLOR=vec4(col,1.);
 }
 

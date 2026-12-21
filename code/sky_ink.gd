@@ -1,13 +1,20 @@
 extends "res://code/sword_ink.gd"
-## A separate flight of faceted swords, drawn as a single batch. Armoury
-## art supplies all three guards and blades. No return slot is borrowed.
+## One MultiMesh for the existing seal, rider and descending cage. Only
+## the small seal ranks use the old inlay. No return slot is borrowed.
 const SKY_STEEL=preload("res://shaders/sky_steel.gdshader")
 const INLAYS=preload("res://assets/ui/armory.png")
 const FIBRES=preload("res://assets/vfx/brush/xuan.png")
 const LIMIT=56
+enum Shape { SEAL, RIDE, CAGE, FALL }
+const DROP=.14
+const GIANT=4.68
+const BURIAL=1./3.
+const SHATTER=.3
+const AFTERGLOW=.64
 var flock:MultiMeshInstance3D
 var steel:ShaderMaterial
 var shown=0
+var launch_points=[null,null,null]
 
 func _make_flock():
 	var geo=ImmediateMesh.new()
@@ -48,31 +55,32 @@ func setup(land):
 
 func wipe():
 	super.wipe()
+	launch_points.fill(null)
 	if flock:
 		flock.hide()
 		flock.multimesh.visible_instance_count=0
 
-func _sword(tip:Vector3,dir:Vector3,size:float,alpha:float,school:int,seed:int,detail=false):
+func _sword(tip:Vector3,dir:Vector3,size:float,alpha:float,school:int,seed:int,shape=Shape.SEAL,buried=0.):
 	if alpha<=.008 or size<.035 or shown>=LIMIT:return
 	var v=dir.normalized()
 	var across=VIEW.cross(v).normalized()
 	if across.is_zero_approx():across=X
-	var giant=size>4.
-	var tilt=.093 if detail else sin(seed*1.68+clock*2.)*.44
-	across=across.rotated(v,tilt)
-	var wide=2.29 if giant else 1.4 if detail else 1.73
+	var wide=1.73
+	match shape:
+		Shape.SEAL:across=across.rotated(v,sin(seed*1.68+clock*2.)*.44)
+		Shape.RIDE:wide=1.07
+		Shape.CAGE:wide=.75
+		Shape.FALL:wide=.92
 	var basis=Basis(v*size,across*size*wide,v.cross(across)*size)
-	var at=Transform3D(basis,tip)
-	var opacity=alpha*_clear(tip)
-	flock.multimesh.set_instance_transform(shown,at)
-	flock.multimesh.set_instance_custom_data(shown,Color(opacity,fposmod(seed*.691,1.),.94 if detail else .22,float(giant)))
+	var opacity=alpha if shape==Shape.FALL else alpha*_clear(tip)
+	var data=Color(opacity,fposmod(seed*.691,1.),buried,float(shape))
+	flock.multimesh.set_instance_transform(shown,Transform3D(basis,tip))
+	flock.multimesh.set_instance_custom_data(shown,data)
 	shown+=1
-	if detail:
-		var guard=tip-v*size*[.793,.726,.83][school]
-		var drift=fposmod(seed*.32+clock*1.5,1.)
-		_shine(guard.lerp(tip,drift),v,.042*size,alpha*sin(drift*PI),PALE[school])
-		_halo(guard,size*.113,SILK[school],.69*alpha,across,.57)
-	elif seed%3==1:
+	if shape==Shape.RIDE:
+		var guard=tip-v*size*.8
+		_shine(guard,v,.106,alpha,PALE[school])
+	elif shape==Shape.SEAL and seed%3==1:
 		_shine(tip,v,.08*size,alpha,PALE[school])
 
 # Tapered brush with a ragged ink margin. A long tail is blue-black on
@@ -98,17 +106,17 @@ func _streak(b:Vector3,c:Vector3,d:Vector3,e:Vector3,scale0:float,k:float,dye:in
 func _rider(a,f,t):
 	var dir=Vector3(a.facing.x,0.,a.facing.y)
 	var spin=1. if dir.x>=0. else -1.
-	var leading=(X*spin*.67+dir*.37+UP*.071).normalized()
+	var leading=(X*spin*.71+dir*.32+UP*.102).normalized()
 	var p=a._point(a.pos)+Y*a.arc_height-UP*.039-VIEW*.031
-	var foot=p+leading*1.41
+	var foot=p+leading*1.18
 	var amount=smoothstep(.13,1.06,a.arc_height)
 	if f.move=="fall":amount*=1.-smoothstep(.17,.293,t)
-	_sword(foot,leading,2.96,amount,style,7,true)
-	var home=foot-leading*2.42
-	for j in 3:
+	_sword(foot,leading,2.52,amount,style,7,Shape.RIDE)
+	var home=foot-leading*2.07
+	for j in (1 if sky and sky.lite else 2):
 		var curl=UP*(.075*sin(clock*5.+j*2.)-.085*j)
 		var trail=home-leading*(.78+j*.54)+curl
-		_streak(trail,trail+curl+leading*.31,home+curl*.34,foot-leading*(.58+.39*j),.039+.016*j,amount*.84,style)
+		_streak(trail,trail+curl+leading*.31,home+curl*.34,foot-leading*(.58+.39*j),.031+.008*j,amount*.74,style,9)
 		needle(trail,leading,fposmod(clock*1.41+j*.36,1.),amount,style,j)
 
 func _late_blades(a,f):
@@ -117,19 +125,32 @@ func _late_blades(a,f):
 	var side=dir.cross(Y)
 	for j in 3:
 		var age=f.pass_age-f.LATE[j]
-		if age<-.214 or age>.171:continue
-		var reach=clampf(1.-pow(maxf(0.,-age/.214),1.42),0.,1.)
-		var h=[2.42,1.22,.96][j]
-		var start=at-dir*[2.94,-3.26,3.37][j]+side*[1.55,-1.68,-2.06][j]+Y*h
-		var b=start+side*(.71 if j==1 else -.96)+Y*.58
-		var c=at.lerp(start,.36)+Y*.42
+		if age<-.16 or age>.171:
+			launch_points[j]=null
+			continue
+		# Freeze the departing tip, even if the player turns or dashes.
+		if launch_points[j]==null:
+			var blade=a.swords.blades[j]
+			launch_points[j]=blade.rest+UP.rotated(VIEW,blade.angle)*.57
+		var start:Vector3=launch_points[j]
+		var b=start+side*[.76,-.95,.58][j]+UP*[.69,.38,-.17][j]
+		var c=at.lerp(start,.32)+side*[.34,-.41,.28][j]+Y*(.49-.16*j)
+		var u=clampf(1.+age/.16,0.,1.)
+		# de Casteljau subdivision draws only the part already traversed.
+		var h=start.lerp(b,u)
+		var bend=h.lerp(b.lerp(c,u),u)
+		var p=start.bezier_interpolate(b,c,at,u)
 		var last=(at-c).normalized()
-		var p=start.bezier_interpolate(b,c,at,reach)+last*maxf(age,0.)*10.
-		var strike=(p-start.lerp(b,reach)).normalized().lerp(last,reach*reach)
-		var k=smoothstep(-.214,-.13,age)*(1.-smoothstep(.03,.167,age))
-		_sword(p,strike,1.98,k,style,j)
-		_streak(start,b,c.lerp(p,.36),p,.107,k,style)
-		if age>0.:pressure(at,last,age/.171,.72)
+		var k=smoothstep(-.16,-.12,age)*(1.-smoothstep(.03,.167,age))
+		_streak(start,h,bend,p,.055,k,style,6 if sky and sky.lite else 9)
+		var tangent=(p-bend).normalized() if age<0. else last
+		if age>0.:
+			var end=p+last*age*10.
+			_line(1,p,end,.021,_c(PALE[style],k))
+			p=end
+			pressure(at,last,age/.171,.58)
+		_line(1,p-tangent*.39,p,.024,_c(PALE[style],k))
+		_shine(p,tangent,.12,k,PALE[style])
 
 func _array(a,f,t):
 	var subject=a._point(f.aim)
@@ -175,53 +196,102 @@ func _array(a,f,t):
 		_streak(_seg(subject,s,r,z+.28),_seg(subject,s+.39,r+.65,z),
 			_seg(subject,s+.79,r+.5,z),_seg(subject,s+1.28,r,z-.05),.059,gain*.71,style)
 
+func _formation(a,center:Vector3,t:float,past:float,fade:float,k:int):
+	var lite=sky and sky.lite
+	var count=8 if lite else 12
+	var step=TAU/count
+	var open=smoothstep(.04,.304,t)
+	var r=lerpf(.43,2.52,open)
+	var recede=smoothstep(-.14,.072,past)
+	var gain=smoothstep(.04,.18,t)*fade*(1.-.43*recede)
+	if gain<=.005:return
+	var ink=_c(DARK[k],.74*gain)
+	var edge=_c(PALE[k],.86*gain)
+	var wash=_c(SILK[k],.74*gain)
+	# The sockets sit on the ground, not on a billboard facing the lens.
+	_arc(0,center,0.,r,0.,TAU,.084,ink,count*4)
+	_arc(1,center,0.,r,0.,TAU,.024,edge,count*4)
+	_arc(1,center,0.,r*.73,0.,TAU,.016,wash,count*3)
+	if not lite:
+		for j in 3:
+			var wind=t*2.39+j*TAU/3.
+			_arc(1,center,wind,r-.19,0.,1.67,.157,_c(SILK[k],gain*.19),12,true)
+			_arc(1,center,wind,r*.69,.37,1.42,.025,edge,9,true)
+			var star=_seg(center,wind,r,.014)
+			_shine(star,X,.36,gain,PALE[k])
+	for i in count:
+		var angle=step*i+.16
+		var salt=fposmod(i*.618,1.)
+		var ray=Vector3(cos(angle),0.,sin(angle))
+		var flank=ray.cross(Y)
+		var at=center+ray*r
+		var tick=ray*(.116 if i%2 else .192)
+		_arc(1,center,angle,r+.156,.056,step-.041,.025,wash,4,true)
+		_line(1,at-tick*1.65,at+tick*1.72,.02,edge)
+		_diamond(1,at,tick,flank*.066,edge)
+		if not lite:
+			_puff(at,flank*.48,ray*.36,_c(SILK[k],gain*.32))
+			_line(1,at-ray*.79-flank*.106,at-ray*.51,.015,wash)
+			_line(1,at-ray*.79+flank*.106,at-ray*.51,.015,wash)
+			_arc(1,center,angle,r-.122,.073,step-.048,.01,edge,4)
+		var start=.162+salt*.197
+		if t<=start:continue
+		var u=clampf((t-start)/.174,0.,1.)
+		var z=4.78*(1.-u*u)
+		var front=smoothstep(.13,.89,ray.z)
+		var length0=1.47+.43*salt-.37*front
+		var strength=gain*smoothstep(0.,.29,u)*(1.-.38*front)*(1.-.53*recede)
+		# Leave the casting hand visible, including at a short landing.
+		var delta=at-a._eye(a.pos,a.arc_height+.82)
+		strength*=.14+.86*smoothstep(.25,.77,Vector2(delta.x,delta.dot(UP)*.52).length())
+		var tip=at+Y*z
+		_sword(tip,-Y,length0,strength,k,i,Shape.CAGE)
+		var light=strength*(1.-smoothstep(start+.22,start+.51,t))
+		if light>.008:
+			var top=tip+Y*(length0+2.26+1.63*salt)
+			_line(1,tip,top,.018,_c(PALE[k],light*.85))
+			_tri(1,tip-X*.072,tip+X*.072,top,_c(SILK[k],light*.24))
+		if z<.012:
+			_diamond(1,at+Y*.01,flank*.21,ray*.107,_c(SILK[k],strength))
+			if not lite:_shine(at,Y,.12+light*.28,strength,PALE[k])
+
+# Restore the view and release the cage by the original recovery beat.
+# Only debris may remain in the pre-existing 640 ms shock window.
+func fall_fade(f)->float:
+	var release=f.BEAT.fall[2]-f.BEAT.fall[0]
+	return 1.-smoothstep(SHATTER-.02,release,f.after)
+
 func _merge(a,f,t):
-	var center=a._point(f.aim)
-	var u=smoothstep(.022,.404,t)
-	var tilt=(Y-X*.21*signf(f.end.x-f.aim.x)+Vector3.BACK*.117).normalized()
-	var k=smoothstep(0.,.155,t)*(1.-smoothstep(.238,.449,t))
-	if k>.002:
-		for i in (21 if sky and sky.lite else 36):
-			var angle=i*2.399963+t*(1.+.42*(i%3))
-			var ray=X.rotated(Y,angle)
-			var origin=center+ray*(2.75+(i%7)*.54)+Y*(.17+fmod(i*.637,2.76))
-			var meet=center+tilt*(2.84+fmod(i*.733,2.81))
-			var turn=origin+ray.cross(Y)*2.66+Y*1.07
-			var spot=origin.bezier_interpolate(turn,meet+Y*.461,meet,u)
-			var dir=(meet-spot).normalized().lerp(-tilt,u*u).normalized()
-			_sword(spot,dir,1.44+.22*(i%4),k*.86,style,i)
-			if i%2:_streak(origin,turn,spot+Y*.59,spot,.043,k*.49,style,12)
-	if t<.24:return
-	# Blade reaches the stone well after the character clears the line.
-	var draw=smoothstep(.242,.51,t)
-	var drop=pow(smoothstep(.552,.73,t),1.61)
-	var fade=1.-smoothstep(.771,1.038,t)
-	var tip=center+tilt*lerpf(2.7,1.12,draw)*(1.-drop)
-	var length=draw*5.83
-	var dark=DARK[style]
-	var metal=SILK[style]
-	var tint=PALE[style]
-	var active=draw*fade
-	if active<.001:return
-	_sword(tip,-tilt,length,active,style,5,true)
-	for j in 2:
-		var side=1. if j==0 else -1.
-		var w=X*side
-		var base=tip+tilt*length*.76
-		var reach=tip+tilt*length*.043
-		_streak(base+w*.32,base+w*.62-tip.direction_to(base)*.83,reach+w*.34,reach,.053,active,style)
-		_tri(0,tip,base+w*.46,base+w*.77,_c(dark,active*.16))
-		_line(1,tip,base+w*.322,.014,_c(metal,active*.46))
-		for n in 10:
-			var phase=fposmod(t*(1.34+.33*(n%3))+n*.783,1.)
-			var dir=Vector3(.93*side,0.,cos(n*5.12))
-			var at=tip+tilt*(length*phase)+dir*(.31+.037*n)
-			var gain=active*sin(PI*phase)
-			_line(1,at,at+tilt*(.24+.052*n),.012,_c(tint,gain*.82))
-			needle(at,-tilt,phase,gain,style,n)
-	_shine(tip,tilt,.47+.76*drop,active,tint)
-	if t>.64:
-		_halo(center+Y*.047,1.09+drop*1.69,metal,.28*fade,X,.176)
+	var contact=f.BEAT.fall[0]
+	var past=t-contact
+	var landed=past>=0.
+	var center=a._point(f.last_impact if landed else f.aim,.076)
+	var k=f.imprint if landed else style
+	var fade=fall_fade(f) if landed else 1.
+	_formation(a,center,t,past,fade,k)
+	if past< -DROP or past>=SHATTER:return
+	# The tip traverses the last third below the surface. Model-space
+	# clipping keeps the buried facet out of gaps between paving stones.
+	var tilt=_plumb(center,f)
+	var u=clampf(1.+past/DROP,0.,1.)
+	var height=6.45*(1.-u*u)-GIANT*BURIAL
+	var tip=center+tilt*height
+	_sword(tip,-tilt,GIANT,1.,k,5,Shape.FALL,maxf(0.,-height/GIANT))
+	var draft=1.-smoothstep(.0,.071,past)
+	if draft>.01:
+		var root=center+tilt*maxf(0.,height)
+		for i in (4 if sky and sky.lite else 7):
+			var salt=fposmod(.617*i+.21,1.)
+			var offset=X*(-.49+salt*.92)
+			var start=root+offset*.73+tilt*(.107+salt*1.18)
+			var end=start+tilt*(3.8+2.6*salt)+offset*.81
+			_tri(1,start-X*.042,start+X*.042,end,_c(SILK[k],draft*.34))
+			_line(1,start,end,.017 if i%3 else .034,_c(PALE[k],draft*(.49+.43*salt)))
+		_streak(root-X*.16,root-X*.51+Y*.98,root-X*.66+Y*2.4,root+tilt*5.47-X*.18,.052,draft*.91,k,9)
+
+func _plumb(center:Vector3,f)->Vector3:
+	var side=1. if f.end.x>=center.x else -1.
+	return (Y-X*.091*side+Z*.027).normalized()
 
 func _thread(a,f,t):
 	var dir=Vector3(f.axis.x,0.,f.axis.y)
@@ -241,37 +311,110 @@ func _thread(a,f,t):
 		_streak(home,b+shift,c.lerp(tip,.61),tip,.074+.036*j,gain,style)
 		if j==0:_shine(hand,dir,.209,gain,PALE[style])
 
-func _shock(f):
+func _cleft(base:Vector3,t:float,k:int,fade:float):
+	var lite=sky and sky.lite
+	var reach=.17+.83*(1.-pow(1.-minf(1.,t/.177),2.7))
+	for i in (7 if lite else 11):
+		var ray=X.rotated(Y,2.39996*i+.26)
+		var flank=ray.cross(Y)
+		var salt=fposmod(i*.741+.13,1.)
+		var distance=1.02+salt*1.81
+		var prev=base
+		# Reveal a fixed fracture. Its branches stay pinned to the ground.
+		for j in 5:
+			var portion=minf(reach*5.-j,1.)
+			if portion<=0.:break
+			var corner=base+ray*distance*((j+1)*.2)+flank*sin(i*3.74+j*8.39)*.181
+			var at=prev.lerp(corner,portion)
+			var w=flank*(.064-.011*j)
+			_quad(0,prev-w,prev+w,at+w*.67,at-w*.67,_c(COAL,fade))
+			_line(1,prev+w*.76,at+w*.43,.018-.003*j,_c(SILK[k],fade*(.84-.12*j)))
+			if j==2 and portion>=.999:
+				_tri(0,at,at+w,at+flank*.38+ray*.56,_c(COAL,fade*.86))
+			prev=at
+		# One broken face and one very narrow sunlit face per piece of slate.
+		var foot=base+ray*(.16+salt*.66)
+		var high=(.26+salt*.54)*(.31+.69*smoothstep(0.,.08,t))
+		var top=foot+(Y+ray*.51)*high
+		var wide=X*(.129+.16*salt)
+		_tri(0,foot-wide,top,foot+wide,_c(COAL,fade))
+		_tri(0,foot-wide,top,foot+wide*.19,_c(DARK[k],fade))
+		_tri(1,foot+wide*.24,top,foot+wide*.86,_c(SILK[k],fade*.61))
+		_line(1,foot-wide,top,.011,_c(SILK[k],fade*.7))
+
+func _crystal(p:Vector3,dir:Vector3,size:float,k:int,opacity:float):
+	var long=dir*size
+	var side=VIEW.cross(long)*.37
+	var point=p+long
+	var tail=p-long*.76
+	_tri(0,point,p+side,tail,_c(DARK[k],opacity))
+	_tri(1,point,p-side,tail,_c(SILK[k],opacity))
+	_tri(1,point,p-side,tail+side*.43,_c(PALE[k],.74*opacity))
+
+func _helix(base:Vector3,axis:Vector3,t:float,k:int):
+	var lite=sky and sky.lite
+	var gain=smoothstep(.004,.079,t)*(1.-smoothstep(SHATTER-.06,SHATTER+.042,t))
+	if gain<.01:return
+	var n=14 if lite else 25
+	for j in 2:
+		var last=base
+		var prev=Vector3.ZERO
+		for i in n+1:
+			var u=float(i)/n
+			var a=u*(7.54-.69*j)+.35+j*2.61-13.7*t
+			var h=.17+(t-.12)*3.8+u*(2.76+.19*j)-j*.14
+			var r=(.78+.226*j)*(1.-.35*u)+.114*sin(4.7*u+j)
+			var spot=base+axis*h+Vector3(cos(a)*r,0.,sin(a)*r)
+			var w=axis*((.086-.027*j)*sin(PI*u))
+			# Omit the short section occluded by the opaque middle facet.
+			if i and h>.05 and h<GIANT*.66 and (sin(a)>0. or absf(cos(a))*r>.139):
+				var amount=gain*(.67+.33*sin(a))*smoothstep(.03,.28,h)
+				if not lite:_quad(1,last-prev*2.6,last+prev*1.2,spot+w*1.2,spot-w*2.6,_c(SILK[k],amount*.18))
+				_quad(1,last-prev,last+prev,spot+w,spot-w,_c(SILK[k],amount*.8))
+				_line(1,last+prev,spot+w,.024,_c(PALE[k],amount))
+				if i%6==3:needle(spot,spot-last,.46,amount,k,i+j)
+			prev=w
+			last=spot
+
+func _shards_out(base:Vector3,axis:Vector3,t:float,k:int):
+	var lite=sky and sky.lite
+	var opening=t>=SHATTER
+	var u=(t-SHATTER)/(AFTERGLOW-SHATTER) if opening else t/SHATTER
+	var reach=1.-pow(1.-u,2.035)
+	var fade=1.-smoothstep(.35,1.,u)
+	var count=(18 if lite else 31) if opening else (9 if lite else 17)
+	for i in count:
+		var salt=fposmod(i*.733+.46,1.)
+		var ray=X.rotated(Y,2.39996*i+.31)
+		var height=fposmod(i*.627,.993)
+		var start=base+axis*(.088+height*2.99 if opening else .054)
+		var v=ray*(.86+2.22*salt)+Y*(.55+height*1.37)
+		var p=start+v*reach-Y*u*u*1.61
+		if p.y<base.y:continue
+		var facing=(v+UP*.28).normalized().rotated(VIEW,u*(3.+salt*6.))
+		_crystal(p,facing,(.067+.124*salt)*(1. if opening else .76),k,fade)
+		if opening and i%2 and u<.76:
+			var line=start.lerp(p,.49)
+			_line(1,line,p+v*.41,.017,_c(PALE[k],1.-smoothstep(.02,.76,u)))
+
+func _shock(a,f):
 	var k=f.imprint
-	var big=f.impact_kind=="fall"
-	var u=f.after/(.64 if big else .41)
+	if f.impact_kind=="fall":
+		var at=a._point(f.last_impact,.081)
+		var axis=_plumb(at,f)
+		var fade0=fall_fade(f)
+		if fade0>.001:
+			_cleft(at,f.after,k,fade0)
+			_helix(at,axis,f.after,k)
+		_shards_out(at,axis,f.after,k)
+		return
+	var u=f.after/.41
 	if u>=1.:return
 	var base=Vector3(f.last_impact.x,.081,f.last_impact.y)
 	var reach=1.-pow(1.-u,2.48)
-	var r=(.54+reach*(5.73 if big else 2.04))
+	var r=.54+reach*2.04
 	var fade=1.-smoothstep(.17,1.,u)
-	if big:
-		# The crack opens over the first few frames; branches and chips
-		# peel out behind the front, without a full-screen flash.
-		var snap=1.-smoothstep(.015,.32,u)
-		_halo(base+UP*.149,3.78,PALE[k],.83*snap,X,.086)
-		_halo(base+Y*.31,1.89,SILK[k],.61*snap,X,.45)
-		for i in 17:
-			var ray=X.rotated(Y,2.39996*i)
-			var tangent=ray.cross(Y)
-			var length=(.98+.46*sin(i*5.6))*minf(3.2,r+.86)
-			var p=base
-			for j in 6:
-				var q=base+ray*length*((j+1.)/6.)+tangent*(sin(i*3.74+j*8.39)*.11)
-				var w=tangent*(.062-.009*j)
-				_quad(0,p-w,p+w,q+w*.72,q-w*.72,_c(COAL,fade*.81))
-				_line(1,p+w*.68,q+w*.41,.021,_c(SILK[k],fade*.73))
-				if j==2:_tri(0,q,q+w,q+tangent*.26+ray*.44,_c(COAL,fade*.87))
-				p=q
-			var lift=Y*(.27+.36*sin(i))*(1.+1.89*reach)
-			_puff(p+lift,ray*.72,UP*.52,_c(PALE[k],fade*.33))
-			_streak(base+ray*.48,base+ray*1.03+lift*.97,p+lift*2.,p+lift,.043,snap,k,7)
-	if big or f.impact_kind=="gather":
+	if f.impact_kind=="gather":
 		# Contact throws a low cloud over the stones. Leave a torn gap at
 		# the feet rather than drawing a complete circle around the player.
 		for j in 15:
@@ -306,13 +449,12 @@ func _shock(f):
 				_line(1,p,p-ray*.59,.013,_c(SILK[k],fade))
 		2:
 			# Scarlet after-cuts are paint only. The old hit is never repeated.
-			var count=7 if big else 3
-			for i in count:
+			for i in 3:
 				var age=u-i*.068-.106
 				if age<0. or age>.51:continue
 				var q=base+Y*(.61+fposmod(.511*i,1.07))
 				var dir=X.rotated(VIEW,(.32+.218*(i%3))*(-1. if i%2 else 1.))
-				var span=dir*(4.94 if big else 2.36)
+				var span=dir*2.36
 				var gain=sin(PI*age/.51)
 				_streak(q-span,q-span*.47+UP*.32,q+span*.41-UP*.28,q+span,.078,gain,2)
 				_line(1,q-span*.81,q+span*.52,.014,_c(PALE[2],gain*.84))
@@ -322,13 +464,15 @@ func flight_ink(a):
 	var f=a.flight
 	var t=a.elapsed
 	if f.pass_age<.87:_late_blades(a,f)
-	if f.coda and f.after<.31:_merge(a,f,f.BEAT.fall[0]+f.after)
+	if (f.move=="fall" and f.hit) or f.coda:
+		if fall_fade(f)>.001:_merge(a,f,f.BEAT.fall[0]+f.after)
 	if f.hover or f.move=="gather":_rider(a,f,t)
 	match f.move:
 		"gather":_array(a,f,t)
-		"fall":_merge(a,f,t)
+		"fall":
+			if not f.hit:_merge(a,f,t)
 		"pass","dive","cross","lift","sweep","reverse","plunge":_thread(a,f,t)
-	if f.after<.64:_shock(f)
+	if f.after<AFTERGLOW:_shock(a,f)
 	flock.multimesh.visible_instance_count=shown
 	flock.visible=shown>0
 	if shown:
