@@ -14,12 +14,15 @@ static func read(path:String,maps:Array,quests:Array):
 	if not record is Dictionary:return {}
 	if not record.get("map") is String or not record.map in maps:return {}
 	if not record.get("progress") is Dictionary:return {}
+	# A cosmetic choice must not invalidate a playable chapter.
+	if not record.progress.get("sword") is String:record.progress.sword=Ink.FRESH.sword
 	# Older saves can omit flags. A damaged reward flag must not silently
 	# become false while the rest of the quest is marked complete.
 	for key in Ink.FRESH:
 		if record.progress.has(key) and typeof(record.progress[key])!=typeof(Ink.FRESH[key]):return {}
 	if not record.progress.get("quest","") in quests:return {}
 	if not record.progress.get("rank","") in ["","S","A","B"]:return {}
+	if not record.progress.get("cliff_rank","") in ["","S","A","B"]:return {}
 	if not _valid_number(record.get("x")) or not _valid_number(record.get("z")):return {}
 	if not _valid_number(record.get("day",0)) or not _valid_number(record.get("hp",100.)):return {}
 	if not record.get("mute",false) is bool or not record.get("rain",false) is bool:return {}

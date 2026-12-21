@@ -51,9 +51,13 @@ if not exist ".godot\uid_cache.bin" exit /b 1
 if not exist ".godot\imported\huaidu.glb-*.scn" exit /b 1
 if not exist ".godot\imported\hero_wuxia.png-*.ctex" exit /b 1
 if not exist ".godot\imported\rival_wuxia.png-*.ctex" exit /b 1
+if not exist ".godot\imported\sockets.png-*.ctex" exit /b 1
+if not exist ".godot\imported\armory.png-*.ctex" exit /b 1
+if not exist ".godot\imported\sword_forms.svg-*.ctex" exit /b 1
 if not exist ".godot\imported\xuan.png-*.ctex" exit /b 1
 if not exist ".godot\imported\chop.png-*.ctex" exit /b 1
 if not exist ".godot\imported\NotoSerifSC-VF.ttf-*.fontdata" exit /b 1
+if not exist ".godot\imported\portrait_wenyan.svg-*.ctex" exit /b 1
 if not exist ".godot\imported\ref_bgm.ogg-*.oggvorbisstr" exit /b 1
 if not exist ".godot\imported\duel.ogg-*.oggvorbisstr" exit /b 1
 if not exist ".godot\imported\chime3_01.wav-*.sample" exit /b 1

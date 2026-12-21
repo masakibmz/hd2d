@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>松声如潮 · 槐渡问剑 R10 实机图录</title>
+<style>
+:root{--ink:#1b3330;--fog:#60736c;--red:#923a26;--hair:#c4bfac;--paper:#f6f2e7}
+*{box-sizing:border-box}
+body{max-width:1400px;padding:0 clamp(14px,4vw,64px);margin:auto;background:linear-gradient(143deg,#dddcd0,transparent 530px),var(--paper);color:var(--ink);font:17px/1.65 "Songti SC","SimSun","Noto Serif SC",serif}
+header,section,footer{margin:32px 0}
+header,.bar,nav,.row,dialog footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--ink);padding-bottom:17px}
+header div{display:flex;align-items:center;gap:17px}
+.seal{background:var(--red);padding:7px 6px;color:#fff3de;letter-spacing:3px;writing-mode:vertical-rl;font-size:16px}
+small,.sub{color:var(--fog);font-size:14px}
+h1,h2,p{margin:0;font-weight:500}
+h1{font:clamp(34px,4vw,53px)/1.2 "STKaiti","KaiTi",serif;letter-spacing:.12em}
+h2{font:31px/1.5 "STKaiti","KaiTi",serif;letter-spacing:.1em}
+a{color:inherit;text-underline-offset:4px}
+nav{gap:24px;font-size:16px}
+nav a{color:var(--red)}
+button,select,output{font:inherit}
+button,select{border:1px solid var(--hair);padding:6px 13px;background:transparent;color:inherit;cursor:pointer}
+button:hover,select:hover{border-color:var(--red);color:var(--red)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+button.on,#play{background:var(--ink);border-color:var(--ink);color:#fffdec}
+#play{min-width:76px}
+#reel{display:block;width:100%;aspect-ratio:64/27;background:var(--ink);object-fit:contain}
+figure{margin:12px 0}
+.controls{border:1px solid var(--hair);border-top:none;padding:14px 18px}
+input[type=range]{width:100%;margin:0 0 14px;accent-color:var(--red);cursor:ew-resize}
+.flex,#jump,#quality{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#readout,#clock{font:15px/1.8 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+#clock{color:var(--red);min-width:70px}
+#jump{margin:17px 0 9px}
+#jump button{border:0;border-bottom:1px solid var(--hair);padding:2px 12px;font-size:16px}
+#jump button.active{color:var(--red);border-color:var(--red)}
+#album{margin-top:54px;border-top:1px solid var(--hair);padding-top:29px}
+h3{font:22px/1.4 "STKaiti","KaiTi",serif;font-weight:500;color:var(--red);letter-spacing:.11em;margin:32px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:19px 21px}
+.grid button{display:block;text-align:left;padding:0;border:none;font-size:16px}
+.grid img{display:block;width:100%;aspect-ratio:64/27;object-fit:contain;margin-bottom:6px;background:var(--ink)}
+.grid button:hover img{box-shadow:0 0 0 3px var(--red)}
+.grid span{font:13px/1.8 Georgia,serif;color:var(--red);margin-right:12px}
+dialog{color:#fff5da;border:0;padding:0;width:96vw;max-width:1920px;background:#121f20;overflow:auto}
+dialog::backdrop{background:#091617ec}
+dialog img{display:block;width:100%;max-height:78vh;object-fit:contain}
+dialog footer{margin:0;padding:12px 20px}
+dialog button:hover{color:white;border-color:white}
+footer.end{margin:45px 0 30px;border-top:1px solid var(--hair);padding-top:16px;color:var(--fog);font-size:14px}
+@media(max-width:950px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.controls{padding:12px}}
+@media(max-width:570px){.grid{grid-template-columns:1fr}header{margin-top:18px}button,select{font-size:15px;padding:6px 9px}#readout{font-size:13px}dialog footer{padding:10px}#jump{gap:3px}}
+</style>
+</head>
+<body>
+<header><div><span class="seal">槐渡问剑</span><div style="display:block"><h1>松声如潮</h1><small>第二章开篇　·　R10 试做图录</small></div></div><nav><a href="#motion">三剑拆招</a><a href="#album">两地实景</a><a href="#duel">听潮问剑</a></nav></header>
+<section id="motion">
+<div class="bar"><h2>一响一刃，三响齐发</h2><small>听潮坪木桩　/　固定近景　/　30 帧每秒　/　无声</small></div>
+<figure>
+<img id="reel" src="逐帧/169.jpg" alt="听潮坪，主角练习一响一刃和三剑御剑">
+<div class="controls">
+<input id="scrub" type="range" min="0" max="217" value="169" aria-label="拖动查看动作">
+<div class="row">
+<div class="flex"><button id="play">播放</button><button id="prev" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button>
+<select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".5" selected>半速</option><option value=".25">四分之一速</option></select><output id="clock"></output></div>
+<output id="readout"></output>
+</div>
+</div>
+</figure>
+<div id="jump"></div>
+<p class="sub">按空格播放或暂停，方向键逐帧看剑位。第一轮无盾长按只出一剑，第二轮按 5 得盾，听足三响再松手。回锋计数按整段累计。</p>
+</section>
+<section id="album">
+<div class="bar"><h2>从竹林到云崖</h2><div id="quality"><button id="full" class="on">原画质</button><button id="lite">流畅版</button></div></div>
+<p class="sub" id="edition"></p>
+<div id="groups"></div>
+</section>
+<footer class="end">槐渡问剑　·　Godot 4.5.2 Forward+　·　Intel Iris Xe　·　近景与全景均取自游戏视口。图录与原图、流畅版、逐帧三个部分请放在同一目录。</footer>
+<dialog id="box"><img id="large" alt=""><footer><div id="caption"></div><div class="flex"><button id="left">上一张</button><button id="right">下一张</button><button id="toggle">换画质</button><a id="original" target="_blank" rel="noopener">原图</a><button id="close">关闭</button></div></footer></dialog>
+<script src="逐帧/frames.js"></script>
+<script>
+const el=id=>document.getElementById(id)
+const chapters=[['待机',0],['一响',23],['一剑出背',38],['还剑',58],['退亦有方',86],['得盾',108],['初鸣',128],['再鸣',141],['三响',153],['齐发',167],['回锋',190],['归位',212]]
+let frame=169,playing=false,start=0,base=0
+const cache=new Map()
+const seq=i=>'逐帧/'+String(i).padStart(3,'0')+'.jpg'
+function show(i){
+ frame=Math.min(frames.length-1,Math.max(0,i))
+ el('scrub').value=frame
+ el('reel').src=seq(frame)
+ const [d,c,out,back,s]=frames[frame]
+ el('readout').textContent='悬剑 '+d+' / 3　听鸣 '+c+'　累计出剑 '+out+'　回锋命中 '+back+'　盾 '+s.toFixed(1)+' 秒'
+ el('clock').textContent=String(frame+1).padStart(3,'0')+' / '+frames.length
+ for(const [n,b] of [...el('jump').children].entries())b.classList.toggle('active',frame>=chapters[n][1] && frame<(chapters[n+1]?.[1]??frames.length))
+ if(playing){
+  for(const k of cache.keys())if(k<frame-1||k>frame+6)cache.delete(k)
+  for(let j=frame+1;j<=Math.min(frame+6,frames.length-1);j++){
+   if(!cache.has(j)){const img=new Image();img.src=seq(j);cache.set(j,img)}
+  }
+ }
+}
+let raf=0
+function stop(){playing=false;cancelAnimationFrame(raf);el('play').textContent='播放'}
+function advance(now){
+ if(!playing)return
+ const i=base+Math.floor((now-start)*.03*Number(el('speed').value))
+ if(i>=frames.length){show(frames.length-1);stop();return}
+ if(frame!==i)show(i)
+ raf=requestAnimationFrame(advance)
+}
+let initial=true
+function toggle(){
+ if(playing){stop();return}
+ if(initial||frame===frames.length-1)show(0)
+ initial=false
+ playing=true
+ el('play').textContent='暂停'
+ start=performance.now();base=frame;show(frame)
+ raf=requestAnimationFrame(advance)
+}
+function seek(i){initial=false;stop();show(i)}
+for(const [name,i] of chapters){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>seek(i);el('jump').append(b)
+}
+el('play').onclick=toggle
+el('scrub').oninput=e=>seek(Number(e.target.value))
+el('prev').onclick=()=>seek(frame-1)
+el('next').onclick=()=>seek(frame+1)
+el('speed').onchange=()=>{start=performance.now();base=frame}
+show(frame)
+const files='竹林北口 出镇山阶 残碑亭午后 破檐斜照 山亭雨夜 对照残拓 剑意化三 听潮坪午后 松涛暮色 云崖雨夜 湿石烟雨 悬背待机 木桩起势 无盾一响 一剑出背 初鸣 再鸣 三响亮锋 三剑离背 三剑去程 斩桩折锋 回锋穿桩 弧线归剑 三剑归位 四岳残拓 剑谱 拓碑人 听潮问剑 太极还潮 迟红听鸣 御剑对拆 贴身读招 切磋设置 北坡入雾 茶火与草鞋 断崖远岫 第二章纪事 借势卸白 金招将至'.split(' ')
+const sets=[
+ ['壹　出镇山道 · 残碑亭',[1,2,3,4,5,35,6,7,34]],
+ ['贰　半山云崖 · 听潮坪',[8,36,9,10,11,13]],
+ ['叁　悬背 · 听鸣 · 去来',[12,14,15,16,17,18,19,20,21,22,23,24]],
+ ['肆　拓碑人 · 闻砚',[27,28,29,30,31,32,38,39,33]],
+ ['伍　行囊 · 剑谱 · 纪事',[25,26,37]]]
+const order=sets.flatMap(x=>x[1]),box=el('box')
+let light=false,selected=0
+const num=n=>String(n).padStart(2,'0')
+const src=n=>(light?'流畅版/':'')+num(n)+'_'+files[n-1]+'.png'
+function zoom(index){
+ stop()
+ selected=(index+order.length)%order.length
+ const n=order[selected]
+ el('large').src=el('original').href=src(n)
+ el('large').alt=files[n-1]
+ el('caption').textContent=num(n)+'　'+files[n-1]+'　·　'+(light?'流畅版':'原画质')
+ if(!box.open)box.showModal()
+}
+for(const [title,items] of sets){
+ const h=document.createElement('h3');h.textContent=title
+ if(items.includes(27))h.id='duel'
+ const area=document.createElement('div');area.className='grid'
+ for(const n of items){
+  const b=document.createElement('button')
+  b.innerHTML='<img loading="lazy" data-no="'+n+'" alt=""><span>'+num(n)+'</span>'+files[n-1]
+  b.onclick=()=>zoom(order.indexOf(n))
+  area.append(b)
+ }
+ el('groups').append(h,area)
+}
+function choose(l){
+ light=l
+ el('full').classList.toggle('on',!l);el('lite').classList.toggle('on',l)
+ el('edition').textContent=(light?'Windows 试做包 · 1280 × 540，3D 内部分辨率 960 × 405':'工程原画质 · 1920 × 810')+'　/　39 张原图。点图放大，左右翻页，按 Esc 返回。'
+ for(const img of document.querySelectorAll('img[data-no]'))img.src=src(Number(img.dataset.no))
+ if(box.open)zoom(selected)
+}
+choose(false)
+el('full').onclick=()=>choose(false)
+el('lite').onclick=()=>choose(true)
+el('toggle').onclick=()=>choose(!light)
+el('left').onclick=()=>zoom(selected-1)
+el('right').onclick=()=>zoom(selected+1)
+el('close').onclick=()=>box.close()
+box.onclick=e=>{if(e.target===box)box.close()}
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||e.metaKey||e.altKey||e.ctrlKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault()
+  const delta=e.key==='ArrowLeft'?-1:1
+  if(box.open)zoom(selected+delta);else seek(frame+delta)
+ }else if(e.code==='Space'&&!box.open&&(e.target.tagName!=='BUTTON'||e.target.closest('#motion'))){e.preventDefault();toggle()}
+})
+</script>
+</body>
+</html>

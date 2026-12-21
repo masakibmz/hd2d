@@ -87,8 +87,8 @@ function painter(pic) {
     return area;
   };
 }
-export function draw(clip,i,f,isRival=false){
-  const d=pose(clip,i,f,isRival);
+export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)){
+  if(weapon)weapon.stance(d);
   const {body,view,wind:t,flow,twist,armed,move,aiming,low}=d;
   const side=view===1,back=view===2,front=view===0,sitting=body==="sit";
   const pic=new Sheet(SIZE,SIZE,SOLE[0],SOLE[1]-2);
@@ -99,6 +99,7 @@ export function draw(clip,i,f,isRival=false){
   const left=round(d.b),right=round(d.a);
   const tilt=n[0]-hip[0],swirl=sin(t),flick=cos(t+.6),bend=sin(t+.8);
   const head=at(n,side?R(tilt*.21)+1:0,(low||body==="dodge"?2:0)-(back?1:0));
+  if(d.bow){head[1]+=d.bow;if(side)head[0]+=1}
   const drift=flow*(isRival?.94:1);
   const leftWing=-(side?1:back?.86:.71);
   const swirlX=(side?1:.77)*R(2.15*swirl+2*twist);
@@ -106,6 +107,7 @@ export function draw(clip,i,f,isRival=false){
   const blade=dir(d.blade),guard=perp(blade);
   let tip=round(add(hand,mul(blade,33*d.scale)));
   if(low)tip=at(hand,4,-1-hand[1]);
+  if(weapon&&armed)tip=weapon.point(hand,tip);
   const armBase=at(n,side?R(-3+twist*4):hand[0]<0?-6:6,2);
   const freeBase=at(n,side?R(3-twist*3):hand[0]<0?6:-6,2);
   const motionInk=new Sheet(SIZE,SIZE,SOLE[0],SOLE[1]-2);
@@ -328,6 +330,7 @@ export function draw(clip,i,f,isRival=false){
     const V=perp(U);
     const l=side?29:24;
     const s=brush(base,U,V);
+    if(weapon)return weapon.sheath(s,l,armed,base,U);
     s(ink,0,-2,l,-2,l+1,0,l,2,0,2);
     s(P.deep,0,-1,l,-1,l,1,0,1);
     s.line(bronze,0,-1,l-1,-1);
@@ -348,12 +351,37 @@ export function draw(clip,i,f,isRival=false){
   }
 
   function sleeve(shoulder,wrist,near,guide=false){
+    if(d.palmIn){
+      // Bent arms overlap when viewed down the blade. Use two separate
+      // lengths of cloth so the dropped elbow cannot collapse into a cuff.
+      const elbow=near?d.elbow:d.freeElbow;
+      const fore=unit(sub(wrist,elbow)),v=perp(fore);
+      const c=at(elbow,-1,2);
+      const hem=at(elbow,near?-5:1,5);
+      pic.stroke(ink,[shoulder,elbow],4.4);
+      pic.stroke(P.shadow,[shoulder,elbow],3.5);
+      pic.stroke(P.mid,[at(shoulder,0,-1),at(elbow,0,-1)],2.1);
+      line(P.lit,at(shoulder,0,-3),at(elbow,0,-3));
+      fill(ink,elbow,at(hem,-1,1),at(c,3,2),at(wrist,1,3));
+      fill(P.hem,elbow,hem,c,at(wrist,-1,2));
+      line(P.edge,hem,c);
+      pic.stroke(ink,[elbow,wrist],3.7);
+      pic.stroke(near?P.mid:P.shadow,[elbow,wrist],2.8);
+      line(P.rim,add(elbow,mul(v,2)),xy(wrist,fore,v,-3,2));
+      line(P.lit,add(elbow,mul(v,-2)),xy(wrist,fore,v,-3,-2));
+      const cuff=brush(wrist,fore,v);
+      cuff(P.deep,-5,-3,-2,-3,-1,2,-4,3);
+      cuff.line(P.edge,-5,-2,-5,2);
+      cuff.line(bronze,-3,-2,-3,2);cuff.dot(gold,-3,1,-3,2);
+      palm(wrist,near);
+      return;
+    }
     // Both edges travel from shoulder to cuff. The long lower contour
     // sweeps backwards under acceleration, with an exposed crimson gusset.
     const reach=len(sub(wrist,shoulder));
     const still=reach<16&&abs(wrist[0]-shoulder[0])<7&&!aiming;
     const inward=aiming&&near;
-    const e=at(mix(shoulder,wrist,.53),inward?-5.1:still?-1.7:-1.1*flow,
+    const e=(near?d.elbow:d.freeElbow)??at(mix(shoulder,wrist,.53),inward?-5.1:still?-1.7:-1.1*flow,
       inward?4:still?0:Math.max(0,4.8-reach*.15));
     const axis=unit(sub(wrist,e));
     let v=perp(axis);
@@ -425,6 +453,11 @@ export function draw(clip,i,f,isRival=false){
     const u=unit(sub(tip,hand)),v=perp(u);
     const l=len(sub(tip,hand));
     const k=brush(hand,u,v);
+    if(weapon){
+      weapon.steel(k,l,hand,u,v);
+      palm(hand,true);
+      return;
+    }
     if(d.smear){
       // Inked-in action cel. The broad planes break up into tapered
       // ribbons, including three parallel foils for a foreshortened thrust.
@@ -477,7 +510,8 @@ export function draw(clip,i,f,isRival=false){
   const feet=d.near?[left,right]:[right,left];
   for(const foot of feet)trousers(foot,foot===right,foot===feet[1]);
   if(side||front)sheath();
-  const reachAcross=aiming||body==="guard"||body==="parry"||body==="bind";
+  const mudra=d.sign!=null;
+  const reachAcross=aiming||mudra||body==="guard"||body==="parry"||body==="bind";
   if(!reachAcross)sleeve(freeBase,off,false);
   if(back){
     // The sword travels in front of the chest. In a rear view the back
@@ -493,15 +527,29 @@ export function draw(clip,i,f,isRival=false){
   if(back)looseHair();
   if(!back){
     if(reachAcross&&!aiming)sleeve(freeBase,off,false);
-    if(aiming)sleeve(at(n,side?4:-4,3),off,false,true);
+    if(aiming)sleeve(at(n,side?4:-4,3),off,false,!d.palmIn);
     sleeve(armBase,hand,true);
     if(armed)steel();
   }
-  if(aiming&&!back){
+  if(d.palmIn&&!back){
+    const p=brush(off,[-1,0],[0,1]);
+    p(ink,-3,-1,-2,-2,4,-2,5,-1,4,1,-1,2,-3,1);
+    p(skin,-2,-1,3,-1,2,0,0,1,-1,1);
+    p.line(ivory,-1,-1,3,-1,4,0);
+    p.line(skin,1,1,3,1);
+    p.dot(bone,4,0);p.dot(skinShade,0,1);
+  }else if(aiming&&!back){
     const p=brush(off,blade,guard);
     p(ink,-2,-1,1,-2,4,-2,4,0,1,1,-2,1);
     p.line(skin,-1,0,3,0);p.line(ivory,-1,-1,4,-1);
     p.dot(bone,4,-1);p.dot(skinShade,-1,1,0,1);
+  }
+  if(mudra){
+    const axis=dir(d.sign),p=brush(off,axis,perp(axis));
+    p(ink,-2,-2,6,-2,6,1,1,1,0,3,-2,2);
+    p(skinShade,-1,-1,1,-1,1,1,-1,2);
+    p.line(ivory,0,-1,5,-1);p.line(skin,0,0,4,0);
+    p.dot(bone,4,-1);p.dot(skin,0,1);
   }
   if(sitting){
     const cup=brush(hand);

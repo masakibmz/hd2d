@@ -153,7 +153,9 @@ func prism(p,a,b,c,mat,ink=WHITE,bottom=true):
 	var w=c.length()*2./sc
 	var offset=fmod((p.x*1.926+p.y*2.47+p.z*.73),1.)
 	var yo=fmod((p.y*.371+p.z*.62),1.)
-	if STRUTS.has(mat):
+	# At the reduced 3D resolution most fillets occupy less than a pixel.
+	# Keep the beam silhouette, UVs and placement, without its edge rings.
+	if not library.lite and STRUTS.has(mat):
 		var shortest=minf(l,minf(h,w))*sc
 		if shortest>=.045:
 			var stone=mat in ["granite","slate","stair","brick"]
@@ -209,7 +211,9 @@ func cone(a,b,r1,r2,mat,ink=WHITE,n=8,cap=true,smooth=true):
 	var cc=color(ink)
 	var f=batch(mat)
 	var lip=0.
-	if cap and smooth and minf(r1,r2)>.062 and h*sc>.052 and mat in ["red","cedar","brick","stair","granite"]:
+	if library.lite:
+		n=mini(n,6 if maxf(r1,r2)<.09 else 10)
+	elif cap and smooth and minf(r1,r2)>.062 and h*sc>.052 and mat in ["red","cedar","brick","stair","granite"]:
 		lip=minf(minf(r1,r2)*.171,minf(.033,h*sc*.206))
 		n=maxi(n,12)
 	var cur=m
@@ -295,6 +299,9 @@ func leaf(p,w,h,id,ink=WHITE,roll=0.,yaw=0.,tilt=-.29):
 	if blade:col.a=clampf(h,.04,1.)
 	var cols=5 if cluster else (3 if willow else 2)
 	var rows=4 if cluster else (6 if willow or blade else 2)
+	if library.lite:
+		cols=3 if cluster else 2
+		rows=3 if cluster or willow or blade else 2
 	var last=PackedVector3Array()
 	var ns=PackedVector3Array()
 	var phase=p.x*2.873+p.y*.351+p.z*.712

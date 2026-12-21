@@ -44,6 +44,7 @@ var bus=-1
 var listener=Vector2.ZERO
 var cross=0.
 var level=0.
+var hush=0.
 var inside=0.
 var rng=RandomNumberGenerator.new()
 var busname="Ferry"
@@ -273,6 +274,33 @@ func ui(id):
 
 func play(id,where,gain_db=-6.):
 	if closed:return
+	# These are distinct registrations of the existing close recordings.
+	# Dip the bed independently, without touching the player's mixer.
+	match id:
+		"array":
+			_voice("draw",where,-18.,.74,"Blades")
+			_voice("spark",where,-19.,1.21,"Blades")
+			return
+		"flight":
+			_voice("dash",where,-19.,.83,"Blades")
+			_voice("execute1",where,-15.,1.17,"Blades")
+			return
+		"drop":
+			_voice("swing3",where,-12.,.74,"Blades")
+			_voice("release_wave",where,-17.,.68,"Blades")
+			return
+		"fracture":
+			_voice("land",where,-14.,.59,"Blades")
+			_voice("guard",where,-15.,.67,"Blades")
+			_voice("reflect",where,-18.,.72,"Blades")
+			duck=1.
+			return
+		"crosswind":
+			_voice("swing2",where,-15.,1.16,"Blades")
+			return
+		"undertow":
+			_voice("release_wave",where,-15.,.79,"Blades")
+			return
 	if id in PAPER or id=="tick":
 		ui("select" if id=="tick" else id)
 		return
@@ -294,12 +322,13 @@ func play(id,where,gain_db=-6.):
 
 func _level(id,amount,dt):
 	var bed=beds[id]
+	amount*=1.-.85*hush
 	if amount>.00014 and not bed.playing:
 		# Ambient beds resume at different points on re-entry. Score starts on beat.
 		var phase=0. if id in ["ref_bgm","duel"] else rng.randf_range(.0,.863)*bed.stream.get_length()
 		bed.play(phase)
 	var now=db_to_linear(bed.volume_db)
-	var rate=23. if id in ["duel","ref_bgm"] else 4.32
+	var rate=23. if hush>0. or id in ["duel","ref_bgm"] else 4.32
 	var next=lerpf(now,amount,1.-exp(-dt*rate))
 	bed.volume_db=linear_to_db(maxf(.0001,next))
 	if id!="ref_bgm" and amount<.0001 and next<.000151 and bed.playing:bed.stop()
@@ -349,6 +378,9 @@ func _near(target,inner,outer):
 	return 1.-smoothstep(inner,outer,listener.distance_to(target))
 
 func _groves(dt,map):
+	if map in ["trail","cliff"]:
+		_pan("bamboo",-.32 if map=="trail" else .27,dt)
+		return .51 if map=="trail" else .76
 	if map=="ridge":
 		var edge=smoothstep(2.6,8.744,absf(listener.x))
 		_pan("bamboo",signf(listener.x)*edge*.407,dt)
@@ -401,6 +433,7 @@ func _cloth(dt,world,menu):
 
 func tick(dt,actor,cam,menu):
 	if closed:return
+	hush=cam.hush if not menu else 0.
 	if unmute<1.:
 		unmute=move_toward(unmute,1.,dt*13.7)
 		_output(smoothstep(0.,1.,unmute))

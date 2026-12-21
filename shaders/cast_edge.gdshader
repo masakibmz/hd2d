@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "weapon_socket.gdshaderinc"
 render_mode unshaded;
 uniform sampler2D sprites : filter_nearest, repeat_disable;
 uniform sampler2D hidden : filter_nearest, repeat_disable;
@@ -9,7 +10,8 @@ uniform vec2 solve_u;
 uniform vec2 solve_v;
 uniform vec2 slope;
 float mask(vec2 pos){
-    return texture(sprites,(cell.xy+pos)/cell.zw).a;
+    vec2 at=(cell.xy+pos)/cell.zw;
+    return fitted(texture(sprites,at),at,textureSize(sprites,0)).a;
 }
 void fragment(){
     vec2 delta=UV-.5;

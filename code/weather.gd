@@ -76,9 +76,11 @@ func setup(land,lens):
 		glow.append([s,p,rng.randf()*13.,a[1]])
 	for i in L.smoke:
 		for j in range(12):
+			var phase=rng.randf()*TAU
+			if rig.lite and j%2:continue
 			var s=_billboard(Mist,i[0])
 			# Each parcel retains its previous phase and accumulated drift.
-			incense.append([s,i[0],i[1],i[2],j/12.,rng.randf()*TAU,-1.,Vector2.ZERO])
+			incense.append([s,i[0],i[1],i[2],j/12.,phase,-1.,Vector2.ZERO])
 	if L.map=="town":
 		_particles(4,Vector3(1.1,-.39,12.56),Vector3(16.8,1.013,2.45),153)
 		_particles(4,Vector3(9.812,.517,-1.204),Vector3(2.301,.934,9.22),76)
@@ -87,6 +89,11 @@ func setup(land,lens):
 	if L.map=="ridge":
 		_particles(2,Vector3(0,4.381,-2.6),Vector3(11.,.37,7.824),32,4.752)
 		_particles(4,Vector3(0,1.284,-3.689),Vector3(9.355,.671,3.164),69)
+	if L.map=="trail":
+		_eave_drips()
+		_particles(4,Vector3(0,2.8,-2.2),Vector3(8.,.81,4.26),44)
+	if L.map=="cliff":
+		_particles(2,Vector3(0,3.85,-2.2),Vector3(11.,.27,6.12),15,4.1)
 	if L.map!="room":_paving_rain()
 
 func _paving_rain():
@@ -312,6 +319,7 @@ func _smoke(dt,t):
 		s.scale=Vector3(radius*size,(.291+.497*k)*sqrt(size),1.)
 		var light=Color("d1dadd") if stack else Color("e6e4d7") if indoors else Color("d8e2dc")
 		var a=(.127 if stack else .153)*smoothstep(0.,.083,k)*(1.-smoothstep(.22,1.,k))
+		if rig.lite:a=1.-(1.-a)*(1.-a)
 		s.modulate=Color(light,a*(1.-rig.dark*(.56 if stack else .29))*(1.+.074*sin(g[5])))
 func tick(dt):
 	var t=rig.time
@@ -327,9 +335,9 @@ func tick(dt):
 	for gi in glow.size():
 		var g=glow[gi]
 		var s=g[0]
-		s.position=rig.all_lights[gi].position+Vector3(0,.168,.266)
 		s.visible=alpha>.003
 		if not s.visible:continue
+		s.position=rig.all_lights[gi].position+Vector3(0,.168,.266)
 		s.modulate=Color(1.,.431,.105,alpha*(.288+.027*sin(t*3.+g[2])))
 	_smoke(dt,t)
 	if coin_time>0.:_wish(dt)

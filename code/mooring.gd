@@ -125,8 +125,10 @@ func _water_mesh(surface,water):
 	if surface.mesh is ArrayMesh:return
 	var xx=PackedFloat32Array([-52.,-35.,-27.,-22.])
 	var zz=PackedFloat32Array([-48.,-38.,-30.,-26.])
-	for i in range(-80,89):xx.append(i*.25)
-	for j in range(-96,85):zz.append(j*.25)
+	# Keep the same shoreline and outer limits, halve subdivision on each axis.
+	var stride=2 if air.rig.lite else 1
+	for i in range(-80,89,stride):xx.append(i*.25)
+	for j in range(-96,85,stride):zz.append(j*.25)
 	xx.append_array(PackedFloat32Array([27.,36.,52.]))
 	zz.append_array(PackedFloat32Array([26.,36.,56.]))
 	var v=PackedVector3Array()

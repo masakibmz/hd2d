@@ -64,7 +64,7 @@ func stone_course():
 	var surface=library.get_mat("dressed")
 	for block in court.find_children("*","MeshInstance3D"):
 		block.material_override=surface
-		block.lod_bias=1.6
+		block.lod_bias=.45 if library.lite else 1.6
 	L.root.add_child(court)
 	# Broken scree, shadowed fern pockets and weeds growing out of the wet joints.
 	var prev=rng.state

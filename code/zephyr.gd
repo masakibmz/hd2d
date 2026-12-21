@@ -24,6 +24,8 @@ var center=Vector2.ZERO
 var spikes=[]
 var peak_bend=0.
 var peak_swing=0.
+var lite=false
+var still_time=0.
 
 func _init():
 	noise.seed=23185
@@ -41,6 +43,7 @@ func _snapshot()->Image:
 
 func activate(zone,library):
 	land=zone
+	lite=library.lite
 	clear_wake()
 	for m in library.all.values():
 		if m is ShaderMaterial and m.shader==library.WORLD:
@@ -53,6 +56,7 @@ func activate(zone,library):
 	rem=0.
 
 func clear_wake():
+	still_time=0.
 	active.clear()
 	spikes.clear()
 	positions.fill(Vector2.ZERO)
@@ -84,6 +88,7 @@ func _gust(wet:float):
 	tail+=tail_rate*STEP
 
 func pulse(p:Vector2,heading:Vector2,radius:float,force:float,fan=false):
+	still_time=0.
 	# Expanding air front. A sword has a directional envelope, a landing is radial.
 	spikes.append({"at":p,"axis":heading.normalized(),"reach":radius,"strength":force,"front":-.05,"cone":fan})
 	if spikes.size()>8:spikes.pop_front()
@@ -159,19 +164,23 @@ func _bend(p:Vector2):
 			velocities[i]=vel
 			peak_bend=maxf(peak_bend,distance0.length())
 
-func _pendulums():
+func _pendulums(publish:bool):
+	var phase=wind*.667+lag*.213+tail*.12
+	var speed=phase.length()
+	var ground=land.floor_at(center)
 	for l in land.lantern_fx:
 		var base:Vector3=l.origin
 		var wave=sin(total*1.741+base.x*.37+base.y*.521+base.z*.411)
-		var phase=wind*.667+lag*.213+tail*.12
-		var breeze=phase*.049+Vector2(wave,cos(wave*2.13))*.012*phase.length()
+		var breeze=phase*.049+Vector2(wave,cos(wave*2.13))*.012*speed
 		var wake=disturbance(Vector2(base.x,base.z))
-		var reach=1.-smoothstep(1.141,2.4,base.y-land.floor_at(center))
+		var reach=1.-smoothstep(1.141,2.4,base.y-ground)
 		var desired=(breeze+wake*.556*reach).limit_length(.256)
 		var gravity=9.81/maxf(.232,l.arm)
 		l.rate+=((desired-l.angle)*gravity-l.rate*2.043)*STEP
 		l.angle=(l.angle+l.rate*STEP).limit_length(.301)
 		peak_swing=maxf(peak_swing,l.angle.length())
+		# Simulate each fixed step, but only send the final pose to the scene.
+		if not publish:continue
 		l.pivot.rotation=Vector3(-l.angle.y,.109*l.angle.x,l.angle.x)
 		if l.index>=0:land.lamps[l.index][0]=l.pivot.position+l.pivot.basis*(l.origin-l.pivot.position)
 
@@ -183,15 +192,20 @@ func advance(dt,p,wet)->Vector2:
 	rem+=minf(dt,.10)
 	var iterations=floori(rem/STEP)
 	if iterations>0:
+		# The local grass deformation has no ambient wind input. Once the
+		# player and impulses stop, keep its settled texture until motion resumes.
+		if prior!=p or not spikes.is_empty():still_time=0.
+		var update_field=not lite or still_time<2.5
 		for k in iterations:
 			total+=STEP
 			center=prior.lerp(p,float(k+1)/iterations)
 			_gust(wet)
-			_bend(center)
-			_pendulums()
+			if update_field:_bend(center)
+			_pendulums(k==iterations-1)
+		still_time+=STEP*iterations
 		rem-=STEP*iterations
 		prior=p
-		flow.update(_snapshot())
+		if update_field:flow.update(_snapshot())
 	RenderingServer.global_shader_parameter_set("wind_velocity",wind)
 	RenderingServer.global_shader_parameter_set("wind_lag",lag)
 	RenderingServer.global_shader_parameter_set("wind_tail",tail)

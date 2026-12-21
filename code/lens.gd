@@ -56,8 +56,24 @@ var rng=RandomNumberGenerator.new()
 var reflected=false
 var last_aim=Vector3.ZERO
 var frames=0
+var lite=false
+
+func _scale_view():
+	var view=get_viewport()
+	var size=view.size
+	var width=minf(size.x,size.y*64./27.)
+	if width>0.:view.scaling_3d_scale=clampf(960./width,.25,1.)
 
 func setup(library):
+	lite=library.lite
+	if lite:
+		# Lower the cost of the 3D pass without downscaling text or menus.
+		var view=get_viewport()
+		view.msaa_3d=Viewport.MSAA_DISABLED
+		view.size_changed.connect(_scale_view)
+		_scale_view()
+		Engine.max_fps=30
+		print("HUAIDU lite | 3D target 960 x 405 | 30 FPS cap")
 	mats=library
 	rng.seed=28872
 	cam=Camera3D.new()
@@ -68,8 +84,8 @@ func setup(library):
 	cam.near=.11
 	cam.far=155.
 	attr=CameraAttributesPractical.new()
-	attr.dof_blur_far_enabled=true
-	attr.dof_blur_near_enabled=true
+	attr.dof_blur_far_enabled=not lite
+	attr.dof_blur_near_enabled=not lite
 	attr.dof_blur_amount=.17
 	attr.dof_blur_far_transition=8.82
 	attr.dof_blur_near_transition=7.91
@@ -86,7 +102,7 @@ func setup(library):
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure=1.
 	env.tonemap_white=5.47
-	env.ssao_enabled=true
+	env.ssao_enabled=not lite
 	env.ssao_radius=.723
 	env.ssao_intensity=1.791
 	env.ssao_power=1.327
@@ -94,7 +110,7 @@ func setup(library):
 	env.ssao_horizon=.061
 	env.ssao_light_affect=.347
 	env.ssao_ao_channel_affect=.52
-	env.glow_enabled=true
+	env.glow_enabled=not lite
 	env.glow_blend_mode=Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.glow_strength=.82
 	env.glow_bloom=.023
@@ -110,7 +126,7 @@ func setup(library):
 	env.fog_light_energy=.76
 	sun=DirectionalLight3D.new()
 	sun.name="WestLight"
-	sun.shadow_enabled=true
+	sun.shadow_enabled=not lite
 	sun.shadow_blur=1.482
 	sun.light_angular_distance=.543
 	sun.directional_shadow_max_distance=49.
@@ -140,7 +156,7 @@ func setup(library):
 	layer.add_child(fill)
 	sub=SubViewport.new()
 	sub.name="Reflection"
-	sub.size=Vector2i(960,405)
+	sub.size=Vector2i(1,1) if lite else Vector2i(960,405)
 	sub.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	sub.own_world_3d=false
 	sub.disable_3d=false
@@ -157,7 +173,64 @@ func setup(library):
 	me.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
 	me.ambient_light_sky_contribution=0.
 	mirror.environment=me
+# Sample the combat clock, including hit stop. Never write to a weather
+# preset, the photo lens or a user volume. The normal follow rig keeps
+# tracking below this shot, so a cancel or scene change has no stale zoom.
+var wrist=0.
+var vista=0.
+var hush=0.
+var overcast=0.
+var stillness=0.
+var in_air=0.
+var look_at_point=Vector3.ZERO
+var wrist_point=Vector3.ZERO
+var keep_both=false
+var frame_distance=0.
+
+func _beat(t,a,b,c,d):
+	return smoothstep(a,b,t)*(1.-smoothstep(c,d,t))
+
+func action_shot(a,dt):
+	var f=a.flight
+	var t=a.elapsed
+	wrist=0.
+	vista=0.
+	hush=0.
+	overcast=0.
+	stillness=0.
+	keep_both=a.duel
+	if not photo and not a.ending():
+		match f.move:
+			"gather":
+				wrist=_beat(t,0.,.213,.354,.591)
+				vista=_beat(t,.39,.614,.767,.88)
+				hush=_beat(t,.03,.18,.439,.714)
+				overcast=_beat(t,.11,.296,.537,.87)
+				stillness=_beat(t,.088,.213,.362,.584)
+			"fall":
+				wrist=.47*_beat(t,0.,.129,.211,.433)
+				vista=_beat(t,.21,.419,.844,1.092)
+				hush=_beat(t,.28,.457,.607,.753)
+				overcast=_beat(t,.027,.324,.669,.921)
+				stillness=_beat(t,.383,.517,.605,.73)
+	if f.coda and not photo:
+		vista=1.-smoothstep(.116,.366,f.after)
+	if wrist>0. or vista>0.:
+		look_at_point=a._eye(f.aim,2.94 if f.move=="fall" or f.coda else 1.93)
+		wrist_point=a.hero.steel_point(false,a.shadow_caster).lerp(a._eye(a.pos,1.07+a.arc_height),.68)
+		if f.move=="gather":look_at_point=look_at_point.lerp(a._eye(f.start,1.77),.4)
+	var lift=1. if not photo and (f.heart>0. or f.move=="pass") else 0.
+	in_air=move_toward(in_air,lift,dt*(4.63 if lift else 3.95))
+	mat.set_shader_parameter("still_air",overcast)
+
 func activate(land):
+	wrist=0.
+	vista=0.
+	stillness=0.
+	in_air=0.
+	hush=0.
+	overcast=0.
+	mat.set_shader_parameter("still_air",0.)
 	L=land
 	_sky_written=Vector4.INF
 	wind.activate(land,mats)
@@ -197,7 +270,10 @@ func activate(land):
 			L.root.add_child(surf)
 			L.water=water
 		water=L.water
-		water.set_shader_parameter("mirror",sub.get_texture())
+		if lite:
+			water.set_shader_parameter("simple_sky",true)
+		else:
+			water.set_shader_parameter("mirror",sub.get_texture())
 		for i in 8:stream_rings.append(Vector4(0.,0.,20.,0.))
 		for i in 4:fish_points.append(Vector4.ZERO)
 	sub.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -209,6 +285,9 @@ func set_photo(on):
 		photo_zoom=1.
 		focus_bias=0.
 		aperture=1.
+		if lite:
+			mat.set_shader_parameter("tilt",1.65)
+			mat.set_shader_parameter("focus_y",.5)
 func jolt(strength):
 	if not shake_enabled:return
 	shake=maxf(shake,minf(.189,strength))
@@ -223,6 +302,9 @@ func _sky_light(x,y,z,f,room):
 	if L.map=="ridge":
 		tilt-=y*5.857
 		az+=y*9.745
+	if L.map=="trail":
+		tilt-=9.*x+7.*y
+		az+=24.
 	if room:
 		tilt= -36.*x-23.*y-36.*z
 		az= -126.
@@ -278,8 +360,8 @@ func _sunlight():
 		_fog_written=fog_begin
 		env.fog_depth_begin=fog_begin
 		env.fog_depth_end=fog_begin+34.-f*6.71
-	var packed=PackedVector4Array()
-	packed.resize(14)
+	# Only the wet paving shader reads the array of nearby reflections.
+	var wet=f>.01
 	var choices=[]
 	for i in range(all_lights.size()):
 		var l=all_lights[i]
@@ -291,11 +373,14 @@ func _sunlight():
 		l.light_energy=energy*(1.+flame*(y+z))
 		l.visible=energy>.022
 		l.position=p
-		if absf(p.x-target.x)<14. and absf(p.z-target.z)<12.:
+		if wet and absf(p.x-target.x)<14. and absf(p.z-target.z)<12.:
 			choices.append([p.distance_squared_to(target)+(.0 if a[1]>.71 else 51.),Vector4(p.x,p.y,p.z,a[1]*.589)])
-	choices.sort_custom(func(a,b):return a[0]<b[0])
-	for j in mini(14,choices.size()):packed[j]=choices[j][1]
-	mats.set_lamps(packed)
+	if wet:
+		var packed=PackedVector4Array()
+		packed.resize(14)
+		choices.sort_custom(func(a,b):return a[0]<b[0])
+		for j in mini(14,choices.size()):packed[j]=choices[j][1]
+		mats.set_lamps(packed)
 
 func ripple(p,amplitude=1.,axis=Vector2.ZERO):
 	if stream_rings.is_empty():return
@@ -343,7 +428,7 @@ func _river(dt):
 	water.set_shader_parameter("rings",PackedVector4Array(stream_rings))
 	water.set_shader_parameter("axes",wake_axes)
 	var show_water=photo or ((target.z>1.4 or target.x> -5.4) and target.z> -20.4)
-	if show_water:
+	if show_water and not lite:
 		var src=cam.global_position
 		src.y=2.*Land.RIVER-src.y
 		mirror.position=src
@@ -359,7 +444,8 @@ func _river(dt):
 func adjust(delta):
 	photo_zoom=clampf(photo_zoom+delta,.616,1.213)
 func tick(dt,p,snap=false,fighting=false,opponent=Vector2.ZERO):
-	time+=dt
+	var wind_dt=dt*(1.-stillness)
+	time+=wind_dt
 	frames+=1
 	RenderingServer.global_shader_parameter_set("wind_clock",time)
 	var f=1.-exp(-dt*2.36)
@@ -389,8 +475,16 @@ func tick(dt,p,snap=false,fighting=false,opponent=Vector2.ZERO):
 	if L.map=="room":
 		dist=15.53-1.31*smoothstep(2.,7.1,absf(p.x))
 		dest=Vector3(clampf(p.x*.28,-1.91,1.91),.91,clampf(p.y*.48,-1.94,2.28))
-	elif L.map=="ridge":
+	elif L.map=="trail":
+		dist=17.75
+		dest.x=clampf(p.x*.73,-4.1,4.1)
+		dest.z=clampf(p.y-.78,-8.4,8.)
+		dest.y+=.46
+	elif L.arena:
 		dist=19.63
+		if L.map=="cliff":
+			dist=18.8
+			dest.z-=.66
 		if fighting:
 			var middle=p.lerp(opponent,.393+.107*finisher)
 			dest.x=middle.x
@@ -422,15 +516,39 @@ func tick(dt,p,snap=false,fighting=false,opponent=Vector2.ZERO):
 		aim.z=clampf(aim.z,-22.6,14.29)
 	var jolt0=Vector3(rng.randf_range(-1.,1.),rng.randf_range(-.6,.6),0.)*shake
 	shake*=exp(-dt*22.)
-	cam.position=aim+FROM*distance+jolt0
+	frame_distance=distance
+	if not photo and L.map=="cliff":
+		var other=opponent if fighting else L.npcs.dummy
+		var gap=p.distance_to(other)
+		var room=1.-smoothstep(2.,8.,gap)
+		var pair=p.lerp(other,.39)
+		aim=aim.lerp(L.spot(pair.x,pair.y,1.62),room*in_air*.84)
+		frame_distance=lerpf(distance,minf(12.4,distance),room*in_air)
+		if wrist>0.:
+			var center=wrist_point
+			var near=5.36
+			if keep_both:
+				center=center.lerp(L.spot(other.x,other.y,1.27),.41)
+				near=maxf(6.11,gap*1.68+2.)
+			aim=aim.lerp(center,wrist)
+			frame_distance=lerpf(frame_distance,minf(distance,near),wrist)
+		if vista>0.:
+			aim=aim.lerp(look_at_point,vista)
+			frame_distance=lerpf(frame_distance,clampf(13.45+.58*gap,14.5,23.),vista)
+	cam.position=aim+FROM*frame_distance+jolt0
 	cam.rotation=Vector3(deg_to_rad(-34.),0,0)
 	var model=L.spot(p.x,p.y,.673)
 	var fd=(cam.position-model).dot(FROM)+focus_bias
-	focus_plane=lerpf(focus_plane,fd,1. if snap else 1.-exp(-dt*15.))
-	attr.dof_blur_far_distance=focus_plane+1.7
-	attr.dof_blur_near_distance=focus_plane-1.28
-	attr.dof_blur_amount=( .162 if L.map!="room" else .142)*aperture
-	wind_velocity=wind.advance(dt,p,rain_f)
+	fd=lerpf(fd,frame_distance,maxf(wrist,vista))
+	focus_plane=lerpf(focus_plane,fd,1. if snap or wrist>0. or vista>0. else 1.-exp(-dt*15.))
+	if lite:
+		if photo or snap:
+			mat.set_shader_parameter("tilt",1.65*aperture)
+			mat.set_shader_parameter("focus_y",.5-focus_bias*.04)
+	else:
+		attr.dof_blur_far_distance=focus_plane+1.7
+		attr.dof_blur_near_distance=focus_plane-1.28
+		attr.dof_blur_amount=(.094 if L.map in ["trail","cliff"] else .142 if L.map=="room" else .162)*aperture*(1.-.87*vista)
+	wind_velocity=wind.advance(wind_dt,p,rain_f)
 	_sunlight()
 	if L.map=="town":_river(dt)
-

@@ -25,12 +25,19 @@ func check(ok,title):
 		print("FAIL ",title," mode=",h.mode," page=",h.settings_page," state=",g.cast.state," v=",p.values)
 
 func frames(n):
-	for i in n:await RenderingServer.frame_post_draw
+	for i in n:
+		if DisplayServer.get_name()=="headless":await process_frame
+		else:await RenderingServer.frame_post_draw
 
 func advance(n):
 	for i in n:g._process(DT)
 
 func send(e):
+	# A headless root has no matching OS window transform. Mouse samples
+	# are already in canvas coordinates, like the SubViewport driver.
+	if DisplayServer.get_name()=="headless" and e is InputEventMouse:
+		g._input(e)
+		return
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
 
@@ -195,7 +202,7 @@ func bindings():
 		var prior=p.keys[k]
 		bind(k,KEY_F9)
 		bind(k,prior)
-	check(p.keys==p.BINDINGS,"all 21 slots roundtrip")
+	check(p.keys==p.BINDINGS,"all slots roundtrip")
 	bind("attack",KEY_J)
 	bind("mute",-MOUSE_BUTTON_LEFT)
 	resume()
@@ -217,6 +224,8 @@ func bindings():
 	bind("parry",KEY_K)
 	bind("guard",KEY_L)
 	bind("dash",KEY_SPACE)
+	bind("flight",KEY_7)
+	bind("ultimate",-MOUSE_BUTTON_MIDDLE)
 	bind("taiji",KEY_2)
 	bind("taiji_alt",KEY_H)
 	bind("task",KEY_N)

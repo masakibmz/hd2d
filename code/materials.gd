@@ -5,6 +5,7 @@ const SIGNS = ["house","goods","gate","temple","arena","stele","flag"]
 const SCALE = {"street":3.545,"brick":3.12,"stair":3.6,"slate":4.0,"tiley":2.03,"tileb":2.09,"tileg":2.29,"granite":1.96,"lime":3.7,"floor":2.81,"red":1.7,"bark":2.1,"cedar":1.58,"orange":1.6,"blue":1.92,"linen":1.62,"window":1.1,"grass":5.42,"rush":1.16}
 var all = {}
 var wet = []
+var lite=false
 func get_mat(id):
 	if all.has(id): return all[id]
 	var mat=ShaderMaterial.new()

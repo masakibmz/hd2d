@@ -8,12 +8,17 @@ uniform float color_rich=1.03;
 uniform float lift=0.;
 uniform float grain_amount=.014;
 uniform vec3 tint=vec3(1.);
+uniform float tilt=0.;
+uniform float focus_y=.5;
+uniform float still_air=0.;
 float hash(vec2 p){
   return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));
 }
 void fragment(){
     vec2 uv=SCREEN_UV;
-    vec3 col=textureLod(frame,uv,0.).rgb;
+    // Reuse the colour pyramid for an inexpensive focus band below the UI.
+    float level=tilt*smoothstep(.16,.51,abs(uv.y-focus_y));
+    vec3 col=textureLod(frame,uv,level).rgb;
     vec2 d=(uv-.5)*vec2(1.27,1.);
     float wear=smoothstep(.18,.86,length(d));
     col=mix(vec3(dot(col,vec3(.299,.587,.114))),col,color_rich);
@@ -28,6 +33,9 @@ void fragment(){
     vec3 bright=max(vec3(0.),col-.753);
     col=min(col,vec3(.753))+bright/(1.+.961*bright);
     col*=1.-wear*wear*edge;
+    // Compress low values while preserving bright blades and attack tells.
+    float ink=still_air*(.29+.23*wear)*(1.-smoothstep(.22,.73,y));
+    col*=vec3(1.)-ink*vec3(1.08,.95,.82);
     col+=vec3(.006,.009,.014)*(1.-col)*.82;
     col+=(hash(FRAGCOORD.xy)-.5)*grain_amount;
     COLOR=vec4(col,1.);

@@ -66,11 +66,11 @@ func _material(tex,shader,priority):
 	m.set_shader_parameter("film",tex)
 	return m
 
-func setup(cam):
+func setup(cam,lite=false):
 	camera=cam
 	brush.name="WetInk"
 	add_child(brush)
-	brush.setup()
+	brush.setup(lite)
 	for key in LIST:
 		var spec=LIST[key]
 		var tex=load(FOLDER+key+".png")
@@ -171,8 +171,7 @@ func play(key,p,dir=Vector2.RIGHT,scale0=1.,tilt=0.,flip=false,alpha=1.,start=0)
 	_locate(pair,p+VIEW*.26,dir,tilt,flip)
 
 func slash(p,dir,i):
-	if i<4:brush.slash(p,dir,i)
-	elif i==4:play("thrust",p+Vector3.UP*.72-dir3(dir)*.56,dir,1.15,0.,false,1.,2)
+	brush.slash(p,dir,i)
 
 func dir3(v):return Vector3(v.x,0.,v.y)
 

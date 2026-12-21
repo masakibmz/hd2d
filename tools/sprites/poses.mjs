@@ -143,6 +143,32 @@ const PULL=[
   [3,-21,-39,28,7], [3,-21,-39,28,7]
 ];
 const KEY=[0,2,3,6,8,10], BETWEEN=[1,4,5,7,9,11];
+// Right elbow drops under the sword hand as the hilt rises to the
+// jaw. The free elbow stays high; two fingers close back over the guard.
+// Fold the waist and sink into the rear leg without moving either foot.
+export function lowerGuard(d){
+  if(!d.aiming)return;
+  const j=d.clip==="full"?12+d.i:d.clip==="charge"?KEY[d.i]:BETWEEN[d.i];
+  const t=Math.min(1,j/12),side=d.view===1,back=d.view===2;
+  const x=[19,18,17,15,15,14,13,12,9,8,7,6,3,3][j];
+  const y=[-26,-29,-31,-31,-31,-31,-30,-30,-29,-29,-28,-28,-26,-26][j];
+  const pitch=[-59,-49,-35,-22,-20,-18,-16,-13,-9,-7,-5,-3,-1,-1][j];
+  const fold=[2,4,5,5,5,5,4,4,2,1,0,-1,-3,-3][j];
+  d.collar=[side?fold:back?-2:0, d.hip[1]-14+Math.round(t)];
+  d.twist=.61-1.27*t;
+  d.bow=Math.round(t);
+  d.flow=.27+.48*t;
+  d.hand=side?[x,y]:[back?12-2*t:-13+5*t,y+3];
+  d.blade=side?pitch:back?180-pitch*.56:pitch*.59+5;
+  d.scale=side?1:.86;
+  const faceSign=back?-1:1;
+  const reach=side?14-3*t:17-4*t;
+  d.off=at(d.hand,reach*faceSign,[12,6,1,-1,-1,-2,-2,-3,-3,-3,-3,-3,-3,-3][j]);
+  d.elbow=at(d.hand,side?-4:back?4:-4,11);
+  d.freeElbow=side?at(d.off,4*t,-8+4*t):at(d.collar,17*faceSign,-3);
+  d.guide=reach;
+  d.palmIn=true;
+}
 const liftWalk=[0,0,0,0,0,1,2,1];
 const strideWalk=[5,3,0,-3,-5,-3,0,3];
 const liftRun=[0,0,0,0,3,5,4,2];

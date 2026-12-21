@@ -23,6 +23,7 @@ const AQUA_TONE=Color("8adce7")
 const LACQUER=Color("a13c21")
 const OLIVE=[Color("98af4b"),Color("abbf5b"),Color("527b24"),Color("799737")]
 const TIMBER=[Color("9b542d"),Color("d69555"),Color("e7b266"),Color("61331f")]
+const SLATE=[Color("644736"),Color("765f4a"),Color("907855"),Color("4d4540")]
 # Shapes use world metres. Flecks stay in the two existing stroke batches;
 # the only per-fleck allocation is at release, never per simulation step.
 class Fleck:
@@ -169,6 +170,7 @@ func star(p,scale=1.,duration=.25,col=GOLD):
 func pulse(p,radius,col=WHITE,life=.55):
 	rings.append({"p":p,"r":radius,"t":0.,"life":life,"c":col})
 func _floor(p:Vector3)->float:
+	if world.map=="trail":return world.floor_at(Vector2(p.x,p.z))+.045
 	if world.map!="town":return .045
 	var q=Vector2(p.x,p.z)
 	var y=world.floor_at(q)+.051
@@ -315,6 +317,13 @@ func burst(p,kind,n,along=Vector2.RIGHT,scale=1.):
 				var at=p+dir*_rnd(.18,1.653)+Y*_rnd(.674,1.911)
 				_leaf(species,at,(dir*_rnd(.69,1.52)+Y*_rnd(-.34,.75)+axis*.261)*force,_rnd(-5.,5.),_rnd(0.,.094))
 				continue
+			"ore":
+				var vel=(dir*_rnd(.76,2.36)+axis*_rnd(.3,1.61)+Y*_rnd(.85,2.71))*force
+				var length=_rnd(.022,.067)*sqrt(force)
+				var at=p+dir*_rnd(.079,.28)
+				at.y=_floor(at)+.047
+				k=_particle("ore",at,vel,Vector2(length,length*_rnd(.44,.85)),SLATE[i%4],_rnd(.48,.8),1.47)
+				k.spin=_rnd(-14.,16.)
 			"wood","chips":
 				# Sparse large split slivers and many small, faster splinters.
 				# The tang follows the blow but some chips peel back off the post.
@@ -411,6 +420,7 @@ func echo(perfect=false,other:AnimatedSprite3D=null):
 	e.opacity=.56 if other else .74 if perfect else .59
 	e.life=.45 if perfect else .433 if other else .335
 	pic.material_override.set_shader_parameter("trail",source.atlas)
+	source.bind_sword(pic.material_override)
 	pic.material_override.set_shader_parameter("opacity",e.opacity)
 	pic.show()
 	echoes.append(e)
@@ -469,7 +479,7 @@ func _advance_air(k:Fleck,dt:float):
 
 func _impact(k:Fleck)->bool:
 	k.hits+=1
-	if k.kind=="chips":
+	if k.kind in ["chips","ore"]:
 		# A split end catches the stone and reverses spin. Normal restitution,
 		# tangential friction and rolling losses are deliberately independent.
 		var bounce=.268+.083*sin(k.phase)
@@ -500,7 +510,7 @@ func _ballistic(k:Fleck,dt:float)->bool:
 		var trial=k.p+flat*travel+Y*((k.v.y-4.905*left)*left)
 		var floor_y=_floor(trial)
 		var caught_lip=false
-		if world.map=="town" and absf(floor_y-k.floor_y)>.068:
+		if world.map in ["town","trail"] and absf(floor_y-k.floor_y)>.068:
 			# Within a long frame a drop can reach the *old* tread before it
 			# passes its edge, or intersect the riser of the next higher one.
 			var lo=0.
@@ -581,7 +591,7 @@ func _flake(k:Fleck,col:Color):
 	var darker=Color(col.darkened(.24),col.a)
 	var tip=Color(col.lightened(.19),col.a)
 	match k.kind:
-		"chips":
+		"chips","ore":
 			# A dark bark edge and a freshly torn, light face make a tiny
 			# spinning fragment legible against a mottled stone floor.
 			_quad(0,p-h,p+h*.86-w*.16,p+h-w*.85,p-h*.631-w,darker)

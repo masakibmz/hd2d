@@ -18,6 +18,7 @@ float pulse(float x,float halfwidth,float feather){
 	return 1.-smoothstep(halfwidth-feather,halfwidth+feather,abs(x));
 }
 float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
+uniform int samples=36;
 void fragment(){
 	vec2 st=SCREEN_UV;
 	float z=textureLod(depth_tex,st,0.).x;
@@ -33,7 +34,7 @@ void fragment(){
 	float start=max(0.,max(u.x,max(u.y,u.z)));
 	float stop=min(end,min(v.x,min(v.y,v.z)));
 	if(stop<=start)discard;
-	const int N=36;
+	int N=samples;
 	float jitter=hash(floor(FRAGCOORD.xy));
 	float step_len=(stop-start)/float(N);
 	float haze=0.;

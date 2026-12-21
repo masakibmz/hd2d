@@ -8,10 +8,12 @@ signal result(won:bool, rank:String)
 
 const Motion=preload("res://code/stride.gd")
 const CORE={"tea_master":7,"grocer":8,"taoist":9,"fisherman":10}
-const FX=preload("res://code/sword_ink.gd")
+const FX=preload("res://code/sky_ink.gd")
 const Fighter=preload("res://code/fighter.gd")
 const Intent=preload("res://code/sword_intent.gd")
 const Waves=preload("res://code/sword_waves.gd")
+const Swords=preload("res://code/returning_swords.gd")
+const Flight=preload("res://code/sword_flight.gd")
 const INK=preload("res://shaders/cast_ink.gdshader")
 const EDGE=preload("res://shaders/cast_silhouette.gdshader")
 const SHADOW=preload("res://assets/ui/shadow.png")
@@ -33,6 +35,8 @@ const HARM=[13.,20.,31.,15.]
 const DUR_TELL=[.692,.771,.982,.813]
 const MOVES_EARLY=[0,1,3,2,0,1,2,3]
 const MOVES_LATE=[2,1,0,3,1,2,3,0]
+const TIDE_EARLY=[3,1,0,2,3,0,1,0]
+const TIDE_LATE=[0,1,0,3,2,1,3,0]
 const CHIMES=[.396,.806,1.219]
 # 退亦有方 uses three existing, separately registered sword contacts.
 # The first cut withdraws, then the two replies recover the distance.
@@ -139,6 +143,9 @@ var dummy_hit=0.
 var hero_lean=0.
 var intent=Intent.new()
 var waves=Waves.new()
+var flight=Flight.new()
+var swords:Swords
+var wenyan=false
 var qi=100.
 var qi_wait=0.
 var assist=false
@@ -193,7 +200,8 @@ func setup(land,spawn:Vector2,cam:Camera3D,echo_bank:Array=[],sheets=null):
 	add_child(fx)
 	fx.setup(world)
 	fx.sheets=sheets
-	armed=world.map=="ridge"
+	armed=world.arena
+	wenyan=world.map=="cliff"
 	hero=_new_model("hero","",1.)
 	# Depth relief is optical only. Keep the physical caster on the sole.
 	shadow_caster=AnimatedSprite3D.new()
@@ -245,6 +253,8 @@ func setup(land,spawn:Vector2,cam:Camera3D,echo_bank:Array=[],sheets=null):
 			_station(id,place,body)
 		if id=="swordsman":
 			enemy=body
+			if wenyan:
+				enemy.material_override.set_shader_parameter("rubbing_master",true)
 			enemy_pos=place
 			_sole_shadows(enemy)
 		if id in ["tea_master","storyteller","fisherman","guest2","guest3"]:body.flip_h=true
@@ -356,6 +366,29 @@ func _toward(a,b):
 func turn_toward(target:Vector2):
 	facing=_toward(pos,target)
 	_pose()
+
+func equip(index:int):
+	# This is paint only. In particular do not reset an active wave,
+	# the three shoulder slots or the charge qualification.
+	fx.style=index
+	hero.equip(index)
+	hero.bind_sword(contour.material_override)
+	if sight and sight.material:hero.bind_sword(sight.material)
+	for e in fx.echoes:
+		if e.body==hero:hero.bind_sword(e.node.material_override)
+	if fx.sheets:fx.sheets.brush.style=index
+
+func set_swords(on:bool,awaken=false):
+	if on and world.map in ["trail","cliff"]:
+		if not swords:
+			swords=Swords.new()
+			swords.name="ThreeSwords"
+			hero.add_child(swords)
+		swords.reset(self,awaken)
+	elif swords:
+		swords.free()
+		swords=null
+
 func reenter(location:Vector2):
 	# Cached districts share immutable cel resources.
 	# Clear the previous session's transient combat and interaction state.
@@ -363,7 +396,7 @@ func reenter(location:Vector2):
 		sight.body=hero
 		sight.fallback=contour
 	duel=false
-	armed=world.map=="ridge"
+	armed=world.arena
 	calm=0.
 	hero_hurt=0.
 	dummy_rate=Vector2.ZERO
@@ -398,6 +431,7 @@ func warp(to:Vector2):
 	invulnerable=0.
 	press_reset()
 	waves.reset()
+	if swords:swords.reset(self)
 	vortex=0.
 	cooldown=0.
 	focus=0.
@@ -417,6 +451,7 @@ func heal():
 	qi_wait=0.
 
 func press_reset():
+	flight.reset()
 	hold=0.
 	holding=false
 	intent.reset()
@@ -779,7 +814,7 @@ func ending():
 	return duel and foe_move in ["defeat","win"]
 
 func can_slip():
-	return state=="dash" and elapsed<=EVADE_WINDOW and invulnerable>0. and not perfect
+	return (state=="dash" or flight.move=="pass") and elapsed<=EVADE_WINDOW and invulnerable>0. and not perfect
 
 func can_execute():
 	return duel and foe_move=="broken" and pos.distance_squared_to(enemy_pos)<=2.24*2.24
@@ -805,7 +840,15 @@ func _glyph(text,at):
 	glyph_point=at
 
 func sword_ui():
+	var docked=0
+	if swords:
+		for i in 3:
+			if not swords.blades[swords.order[i]].flight:docked|=1<<i
 	return {"shield":shield,"shield_time":shield_time,"charge_limit":charge_limit,
+		"docked":docked,"flight":swords!=null and wenyan,
+		"force":flight.force,"flight_move":flight.move,"heart":flight.heart,
+		"flight_cd":0. if flight.heart>0. else flight.cooldown,
+		"suspended":swords.docked() if swords else -1,
 		"qi":qi,"charge_value":charge_echo if state=="wave" else _charge_value(),
 		"art_cool":art_cool,"art_step":art_step if state=="art" else -1,"chain":chain if state=="swing" else -1,
 		"glyph":glyph,"glyph_age":glyph_age,"event_at":camera.unproject_position(glyph_point)}
@@ -847,10 +890,17 @@ func command(action:String,source=1):
 			busy=false
 		return
 	if sit or ending():return
+	if action=="flight_up":
+		flight.lift_button(self)
+		return
+	if action in ["flight","ultimate"]:
+		if not wenyan or not swords or flight.move=="fall":return
+		if action=="flight" and flight.heart<=0. and flight.cooldown>0. and flight.move!="gather":return
 	if action in ["attack_up","guard_up"]:
 		if intent.lift("attack" if action=="attack_up" else "guard",source):
 			if state in ["prime","charge"]:
-				if charge==0:_light()
+				if state=="prime" and flight.heart>0.:flight.request(self,"attack")
+				elif charge==0:_light()
 				else:_discharge()
 		return
 	if action=="art" and (art_cool>0. or state=="art"):return
@@ -859,14 +909,19 @@ func command(action:String,source=1):
 		_glyph("气短",_eye(pos))
 		return
 	intent.press(action,source)
-	if state=="swing" and action in ["attack","guard","parry","dash","execute","art"]:
+	if state=="flight":
+		# A fresh tap always gets one link. Releasing a hold never
+		# manufactures another tap, including across a hit stop.
+		intent.lifetime=maxf(intent.lifetime,flight.BEAT[flight.move][1]-elapsed+.061)
+		return
+	if state=="swing" and action in ["attack","guard","parry","dash","execute","art","flight","ultimate"]:
 		intent.lifetime=maxf(intent.lifetime,RECOVERY-elapsed+.025)
 	if state=="art" and action=="attack":
 		intent.lifetime=maxf(intent.lifetime,ART_LINK*(3-art_step)-elapsed+.055)
 	if state=="wave":
 		# Keep the next draw latched across all outstanding cuts, even
 		# when the other attack button is pressed immediately on release.
-		var end=LINK[5] if action=="attack" else HIT[5]+waves.BEATS[charge_echo-1]
+		var end=maxf(LINK[5],last_cut()) if action=="attack" else last_cut()
 		intent.lifetime=maxf(intent.lifetime,end-elapsed+.101)
 	if state=="dash" and intent.pending=="attack":intent.lifetime=.37
 	_consume()
@@ -881,6 +936,7 @@ func _draw_sword():
 func _consume():
 	var key=intent.pending
 	if key=="" or sit or ending() or stun_left>0. or state=="execute":return
+	if state=="flight":return
 	if state=="dash" and elapsed<(.202 if key=="attack" else .239):return
 	if state=="taiji" and elapsed<.195:return
 	if state=="art":
@@ -897,9 +953,18 @@ func _consume():
 		intent.clear()
 		return
 	if key=="attack" and state in ["prime","charge"]:return
+	if key=="flight" and flight.heart<=0. and flight.cooldown>0.:
+		intent.clear()
+		return
+	if key=="ultimate" and flight.heart<=0. and not flight.can_open():
+		intent.clear()
+		_glyph("剑势不足",_eye(pos))
+		return
 	intent.clear()
 	if key=="execute" and not can_execute():return
 	if key!="attack":intent.primary=0
+	if key not in ["ultimate","flight"]:intent.flight=false
+	if key not in ["attack","ultimate","flight"] and flight.hover:flight.ground(self)
 	art_step=-1
 	calm=0.
 	if state=="dash":
@@ -907,6 +972,8 @@ func _consume():
 		_foot(true)
 		follow_window=.428
 	match key:
+		"flight","ultimate":
+			flight.request(self,key)
 		"guard","parry":
 			_block(true)
 		"execute":
@@ -924,15 +991,20 @@ func _consume():
 			if follow_window>0.:
 				_light()
 			elif intent.primary:
+				var held_from_cut=state=="wave" and swords and charge_echo==3
 				holding=false
 				hold=0.
 				_draw_limit=3 if shield>0. else 1
+				if swords:swords.prepare()
 				state="prime"
 				busy=true
-				elapsed=minf(intent.age,.15)
+				# A held follow-up can preload the draw during the long
+				# turn, but must still cross its first chime after this cut.
+				elapsed=minf(intent.age,.349 if held_from_cut else .15)
 				charge=0
 				charge_flash=0.
 				_aim(WAVE_AIM,true)
+			elif flight.heart>0.:flight.request(self,"attack")
 			else:_light()
 
 func _aim(reach,forced=false):
@@ -1019,6 +1091,12 @@ func _discharge():
 	intent.primary=0
 	_begin_form("wave",5)
 
+func release_beats():
+	return Waves.MOUNTAIN_BEATS if swords else Waves.BEATS
+
+func last_cut():
+	return HIT[5]+release_beats()[maxi(0,charge_echo-1)]
+
 func _dash():
 	var input=_movement()
 	if input!=Vector2.ZERO:facing=input
@@ -1080,7 +1158,7 @@ func _taiji():
 func _free_move(dt):
 	var input=_movement()
 	var charging=state in ["prime","charge"]
-	var sprint=not duel and world.map!="ridge" and prefs.down("dash")
+	var sprint=not duel and not world.arena and prefs.down("dash")
 	var target_speed=Motion.SPRINT_SPEED if sprint else Motion.WALK_SPEED
 	if duel:target_speed=4.11
 	if holding:target_speed=1.76 if duel else 1.54
@@ -1109,7 +1187,7 @@ func _free_move(dt):
 	if gait.stopped and state=="idle" and gait.phase not in ["brake","reverse"]:
 		_impulse(_point(pos),gait.drift,"stop",.773)
 		if world.ground(pos)!="water":fx.burst(_point(pos),"dust",4,gait.drift,.63)
-	if armed and not duel and world.map!="ridge" and calm>4.3 and state=="idle" and not walking:
+	if armed and not duel and not world.arena and calm>4.3 and state=="idle" and not walking:
 		state="sheathe"
 		elapsed=0.
 		sound.emit("sheathe",_point(pos),-6.)
@@ -1134,6 +1212,7 @@ func _tick_form(dt):
 	var t=elapsed
 	var dir=_movement()
 	var duration=DURATION[swing]
+	if state=="wave":duration=maxf(duration,last_cut()+.185)
 	if t<gap*.45:
 		if duel and pos.distance_to(enemy_pos)<3.41:
 			facing=facing.slerp(_toward(pos,enemy_pos),1.-exp(-dt*18.))
@@ -1147,12 +1226,17 @@ func _tick_form(dt):
 		if art_step==0:
 			distance=-1.04*(smoothstep(gap,ART_LINK,t)-smoothstep(gap,ART_LINK,t-dt))
 		else:distance=(.67 if art_step==1 else .56)*progress
+	elif state=="wave" and swords and charge_echo==3:
+		# The empty hand opens first; weight travels from heel to toe
+		# on the last cut. The moving body never changes a wave in flight.
+		var turn=last_cut()
+		distance+=.43*(smoothstep(turn-.104,turn+.063,t)-smoothstep(turn-.104,turn+.063,t-dt))
 	if duel:
 		distance=minf(distance,maxf(0.,pos.distance_to(enemy_pos)-(.86 if swing==4 else .97)))
 	elif world.npcs.has("dummy") and facing.dot(_toward(pos,world.npcs.dummy))>.85:
 		distance=minf(distance,maxf(0.,pos.distance_to(world.npcs.dummy)-.94))
 	_travel(facing*distance)
-	if t>gap+.106 and dir!=Vector2.ZERO and state not in ["execute","art"]:_travel(dir*dt*1.895)
+	if t>gap+.106 and dir!=Vector2.ZERO and state not in ["execute","art"] and not (state=="wave" and waves.awaiting_cut()):_travel(dir*dt*1.895)
 	if not whoosh_sent and t>=gap-.062:
 		whoosh_sent=true
 		sound.emit("swing%d"%[0,1,2,3,1,2,2][swing],_point(pos),-6.6)
@@ -1208,6 +1292,9 @@ func _tick_hero(dt):
 	if qi_wait<=0. and not holding:qi=minf(100.,qi+dt*(10. if busy else 16.))
 	walking=false
 	if sit:return
+	if wenyan and swords:
+		flight.tick(self,dt)
+		if ending() or state=="flight":return
 	if momentum.length_squared()>.001:
 		var loss=exp(-dt*11.3)
 		_travel(momentum*(1.-loss)/11.3)
@@ -1228,7 +1315,9 @@ func _tick_hero(dt):
 		busy=false
 		state="idle"
 	if state in ["prime","charge"]:
-		if elapsed>=Intent.TAP:state="charge"
+		if elapsed>=Intent.TAP:
+			if flight.hover:flight.ground(self)
+			state="charge"
 		while charge<charge_limit and elapsed>=CHIMES[charge]:
 			charge+=1
 			charge_flash=1.
@@ -1241,19 +1330,22 @@ func _tick_hero(dt):
 	_free_move(dt)
 
 
-func _splinter(axis,index):
+func _splinter(axis,index,wave=false):
+	if wenyan and swords and not wave and not duel:flight.gain(self)
 	var anchor=world.npcs.dummy
 	var wood=_eye(anchor,.71)+Vector3(dummy_tilt.x,0.,dummy_tilt.y)*.668
 	var hit_axis=(axis+axis.orthogonal()*[.199,-.231,.077,-.15,.03][index]).normalized()
 	dummy_rate=(dummy_rate+hit_axis*[3.331,4.044,4.42,5.13,4.856][index]).limit_length(5.167)
 	dummy_hit=.28
 	sound.emit("wood",wood,-3.4)
-	if fx.sheets:fx.sheets.spark(wood,axis,index==3)
-	fx.burst(wood,"chips",15+index*3,hit_axis,.94+.053*index)
-	fx.burst(wood,"ink",6,axis,.61)
-	fx.star(wood+VIEW*.25,.64,.13)
+	fx.burst(wood,"chips",7 if wave else 9+index*2,hit_axis,.81+.051*index)
+	fx.contact(wood,axis,(.72 if index==0 else 1.) if wave else 1.21 if index==3 else .92)
 	tremor.emit(.041+.009*index)
-	pause_hit=maxf(pause_hit,.091 if index==3 else .036+index*.008)
+	var stop=.091 if index==3 else .036+index*.008
+	if wave and swords and pos.distance_squared_to(anchor)>12.25:
+		# A distant return should never hold the next drawing hand still.
+		stop=.009 if index==0 else .016 if waves.awaiting_cut() else .031
+	pause_hit=maxf(pause_hit,stop)
 
 func _cut():
 	var p=_point(pos)
@@ -1263,8 +1355,8 @@ func _cut():
 	_impulse(p,facing,"sword",1.18 if swing>=3 else .94+.122*swing)
 	_wake(pos,facing,.989 if swing>=3 else .678+.126*swing)
 	if state=="wave":
-		waves.cast(pos,facing,charge_echo,false,maxf(0.,elapsed-HIT[5]))
-		fx.shimmer(_eye(pos),GOLD,1.28)
+		waves.cast(pos,facing,charge_echo,false,maxf(0.,elapsed-HIT[5]),release_beats())
+		fx.shimmer(_eye(pos),fx.PALE[fx.style],.58)
 		tremor.emit(.024*charge_echo)
 		return
 	# Completed forms earn the ward even in empty air. An interrupted
@@ -1272,13 +1364,14 @@ func _cut():
 	if (state=="swing" and swing==3) or (state=="art" and art_step==2):_grant_shield()
 	if fx.sheets:fx.sheets.slash(p,facing,swing)
 	else:fx.slash(p,facing,swing)
-	if swing<4:fx.sword_accent(p,facing,swing)
-	if world.npcs.has("dummy"):
+	fx.sword_accent(p,facing,swing)
+	if world.npcs.has("dummy") and not (wenyan and duel):
 		var anchor=world.npcs.dummy
 		if pos.distance_to(anchor)<=REACH[swing] and facing.dot(_toward(pos,anchor))>-.05:
 			_splinter(facing,swing)
 	if not duel or ending():return
 	if pos.distance_to(enemy_pos)>REACH[swing] or facing.dot(_toward(pos,enemy_pos))<(.48 if swing==4 else -.02):return
+	if wenyan and swords:flight.gain(self)
 	var guarding=foe_guard and foe_move=="recover"
 	var damage=[4.2,4.7,5.35,9.85,8.17][swing]
 	var chipped=[4.,5.,5.7,10.3,8.5][swing]
@@ -1296,14 +1389,12 @@ func _cut():
 	pause_hit=maxf(pause_hit,[.037,.041,.043,.094,.058][swing])
 	tremor.emit([.045,.052,.049,.083,.069][swing])
 	sound.emit("guard" if guarding else "hit",tip,-4.)
-	if fx.sheets:fx.sheets.spark(tip,facing,swing==3)
-	fx.burst(tip,"spark",16 if guarding else 9,facing)
-	fx.burst(tip,"ink",8,facing)
-	fx.star(tip+VIEW*.29,.86,.136,Color("fff2c8"))
+	fx.contact(tip,facing,1.22 if swing==3 else .96)
 	if foe_move not in ["tell","broken"]:foe_momentum=facing*(4.65 if swing==3 else 3.1 if swing==4 else 1.46)
 	_damage_foe(damage,chipped)
 
 func _reflect(at,axis):
+	if wenyan and swords:flight.gain(self,2)
 	var spot=_eye(at)
 	fx.burst(spot,"spark",24,axis)
 	fx.star(spot+VIEW*.18,1.36,.24)
@@ -1316,27 +1407,47 @@ func _reflect(at,axis):
 func _launch_wave(w):
 	# Play one acoustic attack at each real launch, never while merely queued.
 	var j=w.ordinal
+	if swords:swords.launch(self,w)
+	if swords and not w.deflected:
+		var turn=[0,3,1][j]
+		if fx.sheets:fx.sheets.slash(_point(pos),w.axis,turn)
+		fx.sword_accent(_point(pos),w.axis,turn)
+		if j==1:sound.emit("crosswind",_eye(pos),-7.)
+		if j==2:
+			sound.emit("undertow",_eye(pos),-7.)
+			fx.echo()
+			tremor.emit(.057)
+			_impulse(_point(pos),w.axis,"sword",1.48)
 	wave_cuts=j+1
 	if fx.sheets:fx.sheets.brush.uses[j]+=1
 	sound.emit(["release_wave","swing0","swing3"][j],_eye(w.origin),[-6.,-12.4,-8.7][j])
 
+func _return_contact(axis,post):
+	# No extra stun or second launch. Only a real posture break can stop a tell.
+	if post:
+		_splinter(axis,0,true)
+		return
+	var tip=_eye(enemy_pos,.86)
+	fx.contact(tip,axis,.63)
+	sound.emit("guard" if foe_guard else "hit",tip,-10.)
+	foe_hurt=.27
+	pause_hit=maxf(pause_hit,.009 if pos.distance_squared_to(enemy_pos)>12.25 else .016)
+	_damage_foe(.85 if foe_guard else 1.7,5.2)
+
 func _wave_contact(axis,returned,index):
 	if ending():return
+	if wenyan and swords and not returned:flight.gain(self)
 	var tip=_eye(enemy_pos,.72)
 	var guarding=foe_guard and not returned
 	var harm=(13.6 if returned else 5.9+index*.84)*(.55 if guarding else 1.)
 	var chip=26. if returned else 6.8
 	if index==2 and not returned:fx.blossom(tip,axis)
 	sound.emit("guard" if guarding else "hit",tip,-5.)
-	if fx.sheets:
-		if returned:fx.sheets.spark(tip,axis,true)
-		else:fx.sheets.play("hit-spark",tip,axis,[.62,.55,.4][index],0.,false,[.82,.71,.49][index])
-	fx.burst(tip,"spark",16 if returned else 6,axis)
-	fx.burst(tip,"ink",10,axis)
-	if index!=2 or returned:fx.star(tip+VIEW*.18,1.21 if returned else .43,.135,GOLD)
+	fx.contact(tip,axis,1.26 if returned else .89)
 	foe_hurt=.5
 	foe_impact=1.
-	pause_hit=maxf(pause_hit,.071 if returned else .028)
+	var distant=swords and pos.distance_squared_to(enemy_pos)>12.25
+	pause_hit=maxf(pause_hit,.071 if returned else .016 if distant else .028)
 	tremor.emit(.073 if returned else .041)
 	if returned and foe_move!="broken":
 		foe_momentum=axis*5.43
@@ -1410,8 +1521,8 @@ func _set_foe(move):
 
 func start_duel():
 	if not enemy or duel:return
-	warp(Vector2(-2.01,.66))
-	enemy_pos=Vector2(1.58,-.59)
+	warp(Vector2(-3.31,.84) if wenyan else Vector2(-2.01,.66))
+	enemy_pos=Vector2(2.64,-.81) if wenyan else Vector2(1.58,-.59)
 	if not world.permitted(enemy_pos,.29):enemy_pos=world.npcs.swordsman
 	enemy_dir=_toward(enemy_pos,pos)
 	facing= -enemy_dir
@@ -1445,6 +1556,9 @@ func start_duel():
 	sound.emit("draw",_point(pos),-3.8)
 
 func _windup():
+	if wenyan:
+		# Wait for the shoulder to drop on red, then answer a short white cut.
+		return [.531,1.088,.893,.718][foe_kind]*(.89 if fierce else 1.)
 	return DUR_TELL[foe_kind]*(.883 if fierce else 1.)
 
 func _signal_color():
@@ -1473,6 +1587,7 @@ func _bullet_time(time:float,rate:float):
 	slow_rate=rate
 
 func _parry():
+	if wenyan and swords:flight.gain(self,2)
 	parries+=1
 	var center=(_eye(enemy_pos)+_eye(pos))*.5+Y*.15
 	rival_bind=center
@@ -1502,6 +1617,7 @@ func _parry():
 	_damage_foe(4.8 if foe_kind==1 else 3.1,42. if foe_kind==1 else 34.)
 
 func _evade():
+	if wenyan and swords:flight.gain(self)
 	perfect=true
 	dodge_count+=1
 	qi=minf(100.,qi+16.)
@@ -1562,6 +1678,7 @@ func _incoming(kind,axis,touched,graze,overrun=0.):
 	else:
 		if holding and kind!=2:qi=0.
 		scars+=1
+		flight.ground(self)
 		hero_hurt=.52
 		pause_hit=.068
 		stun_left=.227 if kind==2 else .178
@@ -1621,7 +1738,9 @@ func _finish(won):
 	hero_hurt=0.
 	speed=Vector2.ZERO
 	var sent=wave_cuts
+	var last_flight=won and flight.move=="fall" and flight.hit
 	press_reset()
+	if last_flight:flight.close_match(self)
 	if won and state=="wave":charge_echo=sent
 	stun_left=0.
 	busy=false
@@ -1655,14 +1774,16 @@ func _foe_tick(dt):
 		"pursue":
 			enemy_dir=toward
 			var moves=MOVES_LATE if fierce else MOVES_EARLY
+			if wenyan:moves=TIDE_LATE if fierce else TIDE_EARLY
 			foe_kind=moves[foe_step%moves.size()]
 			# An opponent at bowshot cannot be kited into endlessly chasing
 			# the same obstruction. At range, cut a wave across the distance.
-			if d>5.72 or (foe_time>1.64 and d>2.51):foe_kind=3
+			if d>(8.1 if wenyan else 5.72) or (foe_time>1.64 and d>2.51):foe_kind=3
 			var want=[1.66,2.48,1.98,13.1][foe_kind]
 			foe_speed=0.
 			if d>want:
 				foe_speed=3.63 if fierce else 2.94
+				if wenyan:foe_speed+=.96
 				var step=enemy_dir*foe_speed*dt
 				if not _push_foe(step):
 					var side=1.36 if foe_step%2==0 else -1.36
@@ -1693,7 +1814,8 @@ func _foe_tick(dt):
 		"recover":
 			foe_guard=foe_time>.272 and foe_kind in [0,1]
 			if foe_time>.21 and d<1.19:_push_foe(-toward*dt*1.12)
-			if foe_time>([.52,.48,.833,.726][foe_kind]*(.83 if fierce else 1.)):
+			var recovery=[.302,.145,.721,.405] if wenyan else [.52,.48,.833,.726]
+			if foe_time>(recovery[foe_kind]*(.83 if fierce else 1.)):
 				_set_foe("pursue")
 				foe_guard=false
 		"stopped":
@@ -1722,6 +1844,7 @@ func _foe_ambient(dt):
 
 
 func _combat_effects(step):
+	if wenyan and swords:fx.flight_ink(self)
 	if state=="art" and cut_frame and step>0. and art_step in [0,1]:
 		fx.echo()
 	if shield>0.:
@@ -1735,7 +1858,7 @@ func _combat_effects(step):
 	if state=="charge":
 		var tip=hero.steel_point(true)
 		var hand=hero.steel_point(false)
-		fx.gather(hand,tip,_charge_value(),charge_flash,_point(pos))
+		fx.gather(hand,tip,_charge_value(),charge_flash,_point(pos),hero.socket_point(hero.fingers))
 	if holding:fx.block(_point(pos),facing,block_age<parry_window())
 	if vortex>0.:fx.taiji(_point(pos),1.-vortex/VORTEX_TIME)
 	if not enemy:return
@@ -1791,6 +1914,7 @@ func tick(dt:float,active:bool):
 		dummy_hit=maxf(0.,dummy_hit-step)
 		var old_z=pos.y
 		if not ending():_tick_hero(step)
+		elif flight.coda:flight.settle(self,step)
 		elif state in ACTIONS:
 			cut_frame=false
 			elapsed+=step
@@ -1819,5 +1943,9 @@ func tick(dt:float,active:bool):
 			foe_gait.advance(display,enemy_pos-old_enemy,maxf(.79,foe_speed/3.),foe_move in ["rest","pursue","recover"],3.17)
 			foe_gait.pivot(display)
 	_pose(display)
+	if fx.sheets:
+		fx.sheets.brush.protect(self)
+		fx.sheets.brush.edges(fx)
+	if swords:swords.tick(self,step)
 	_combat_effects(step)
 	fx.end()

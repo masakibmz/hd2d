@@ -1,173 +1,151 @@
 extends "res://code/folio.gd"
 
-# Paper, mineral blue, unbleached gold. The bars share one tapered UV space,
-# so a wounded bar keeps its grain and the trailing chip never changes scale.
-const VITAL=Color("fff9e7")
+# Do not reuse the warning colours for a resource. A sliver of qi is
+# still white. The short traces left by losses never cover the live edge.
+const BLOOD=Color("bd3225")
+const BREATH=Color("faf8ef")
 const QI=Color("8fc9d6")
 const POISE=Color("f1c77d")
-const HOT=Color("ff8263")
-const RING=Color("f6e7c5")
-const GLAZE=Color("a6f4df")
+const GLAZE=Color("b1e6d8")
 const CAST=preload("res://code/cast.gd")
+const FORMS=preload("res://assets/ui/sword_forms.svg")
+const TECHNIQUES=["退亦有方","太极卸劲","踏浪惊鸿","万剑朝宗"]
 
 func _warm_combat_type():
-	_txt("真气盾剩余一二三四刃已引剑连斩退亦有方无名剑法太极卸劲响护体",120.,137.,19,IVORY,SONG)
+	_txt("青萍玄岳残红闻砚沈霜",128.,118.,30,IVORY,BRUSH)
+	_txt("真气盾剩余一二三四响连斩出畏之执讯连连破势剑心通明飞光掠影一剑开天"+"".join(TECHNIQUES),120.,137.,18,IVORY,SONG)
 	_txt("0123456789.  秒",120.,153.,18,IVORY,SONG)
 	_txt("卸势宽松助战闪避金招红招剑气太极",120.,177.,18,IVORY,SONG)
-	_txt("退",171.,230.,39,IVORY,BRUSH)
 	_txt("退亦有方真气盾破护体",171.,269.,44,IVORY,BRUSH)
-	_txt("出畏之执讯连连　01234 / 刃",171.,301.,19,IVORY,SONG)
-	for id in ["attack","attack_alt","interact","art","taiji","taiji_alt","parry","guard","dash"]:
-		_keycap(prefs.label(id),141.,253.,1.,false,24.)
-
-func _art_mark(data,at,k):
-	var cd=data.get("art_cool",0.)
-	var step=data.get("art_step",-1)
-	var active=step>=0
-	var tone=GLAZE if active else RING
-	_mist(at.x,at.y+14.,237.,174.,_alpha(SOOT,k*.69))
-	_gem(at.x,at.y,46.,_alpha(Color("101519"),k*.84))
-	_gem(at.x,at.y,43.,_alpha(tone,k*(.34 if cd>0. else .9)),false,1.6)
-	if cd>0.:
-		var turns=[Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT,Vector2.UP]
-		for i in 4:
-			var portion=clampf((1.-cd/CAST.ART_COOLDOWN)*4.-i,0.,1.)
-			if portion>.001:draw_line(at+turns[i]*43.,at+turns[i].lerp(turns[i+1],portion)*43.,_alpha(GLAZE,k),2.5,true)
-	if cd>0. and not active:
-		_txt("%.1f"%maxf(.1,cd),at.x,at.y-1.,25,_alpha(IVORY,k),PEN,true,.9)
-	else:
-		_txt("退",at.x,at.y-3.,39,_alpha(tone,k),BRUSH,true,.73)
-	if active:
-		for i in 3:
-			var p=at+Vector2(-17.+17.*i,-52.)
-			_leaf(p-Vector2(6.,-2.),p+Vector2(6.,2.),3.,_alpha(GLAZE,k*(1. if i<=step else .36)))
-	_keycap(prefs.label("art"),at.x-46.,at.y+26.,k,active,24.)
-	_tracked("退亦有方",at.x,at.y+59.,19,_alpha(IVORY,.96*k),2.,PEN,true,.8)
+	for id in ["attack","attack_alt","interact","art","taiji","taiji_alt","parry","guard","dash","flight","ultimate"]:
+		_txt(prefs.label(id),141.,253.,21,IVORY)
 
 func _meter(x,y,w,h,level,previous,ink,k):
+	var n=w*clampf(level,0.,1.)
+	var old=w*clampf(previous,0.,1.)
 	var box=Rect2(x,y,w,h)
-	var p=clampf(level,0.,1.)
-	var tail_p=clampf(previous,0.,1.)
-	_wash(DRY,box.grow_individual(13.,4.,14.,4.),_alpha(Color("0b0a0a"),.76*k))
-	var skew=minf(6.,h*.4)
-	var pts=PackedVector2Array([Vector2(x-skew,y),Vector2(x+w+skew,y),Vector2(x+w-skew,y+h),Vector2(x+skew,y+h)])
-	draw_colored_polygon(pts,_alpha(Color("262628"),k*.88))
-	if tail_p>p+.001:
-		draw_rect(Rect2(x,y,w*tail_p,h),_alpha(Color("df7e50"),.87*k))
-	if p<=.0001:return
-	var right=x+w*p
-	# Below a few hit points the beveled ends must still leave a
-	# strictly positive bottom edge or the quadrilateral crosses itself.
-	var tip=minf(skew*smoothstep(0.,9.,right-x),(right-x)*.44)
-	pts[0].x=x-tip
-	pts[1].x=right+tip
-	pts[2].x=right-tip
-	pts[3].x=x+tip
-	var a=_alpha(ink,k)
-	var b=_alpha(ink.darkened(.165),k)
-	draw_polygon(pts,PackedColorArray([a,a,b,b]))
-	var hi=minf(1.,w*p/12.)
-	draw_texture_rect_region(DRY,Rect2(x,y-1.,w*p,h*.78),Rect2(0.,0.,DRY.get_width()*p,DRY.get_height()),_alpha(IVORY,.48*k*hi))
-	if p<.997:_line(right+tip,y,right-tip,y+h,_alpha(IVORY,.86*k),1.2)
+	_wash(DRY,box.grow_individual(25.,4.,28.,5.),_alpha(Color("100e0e"),.96*k))
+	draw_rect(box,_alpha(Color("241f1d"),.89*k))
+	# A dry brush is sampled in the coordinates of the full bar. Grain
+	# stays put when a blow knocks off part of the wash.
+	if old>n+.01:
+		draw_rect(Rect2(x+n,y,old-n,h),_alpha(ink.lerp(IVORY,.44),k*.55))
+	if n<=0.:return
+	n=maxf(1.,n)
+	draw_rect(Rect2(x,y,n,h),_alpha(ink,k))
+	draw_texture_rect_region(DRY,Rect2(x,y-h*.27,n,h*1.43),Rect2(0.,0.,DRY.get_width()*n/w,DRY.get_height()),_alpha(ink,k*.56))
+	var l=minf(n,h*1.4)
+	_leaf(Vector2(x-l*.86,y+h*.88),Vector2(x+l,y+h*.36),h*.34,_alpha(ink,k))
+	if n>=w-1.:
+		_leaf(Vector2(x+n-l,y+h*.6),Vector2(x+n+l*.98,y-h*.09),h*.29,_alpha(ink,k))
+	if n<w-1.:
+		_line(x+n+1.,y-1.,x+n-1.,y+h+1.,_alpha(BREATH,k*.83),1.25)
+	if ink==BLOOD:
+		draw_texture_rect_region(DRY,Rect2(x,y,n,h*.39),Rect2(0.,0.,DRY.get_width()*n/w,DRY.get_height()),_alpha(Color("f67b55"),.41*k))
 
-func _flourish(origin:Vector2,side,k):
-	# A small rolled cloud, drawn in one descending and two lighter strokes.
-	draw_set_transform(origin,0.,Vector2(side,1.))
-	for n in 3:
-		var strand=PackedVector2Array()
-		for i in 19:
-			var t=float(i)/18.
-			var start=Vector2(-13.+n*7.,6.+n*3.)
-			var bend=Vector2(7.+n*3.,8.+n*2.)
-			var rise=Vector2(9.+n*5.,-24.+n*8.)
-			var end=Vector2(36.+n*5.,-9.+n*3.)
-			strand.append(start.bezier_interpolate(bend,rise,end,t))
-		draw_polyline(strand,_alpha(RING,k*[.75,.54,.36][n]),[2.1,1.42,1.][n],true)
-	draw_arc(Vector2(11.,-8.),5.3,-1.08,3.91,16,_alpha(RING,k*.73),1.5,true)
-	_leaf(Vector2(12.,3.),Vector2(33.,-4.),2.37,_alpha(RING,k*.7))
-	draw_set_transform(Vector2.ZERO)
+# Each pair belongs to one sword. The separate row over the ultimate
+# survives even when every returning sword has left the shoulder.
+func _six(at,level,lit,k):
+	var col=GLAZE if lit else PAPER
+	for i in 6:
+		var root=at+Vector2(i*10.+floorf(i*.5)*6.-34.,0.)
+		var u=Vector2(6.,-11.)
+		_line(root.x,root.y,root.x+u.x,root.y+u.y,_alpha(DARK,k*.88),5.)
+		_leaf(root,root+u,2.45,_alpha(col,k*(1. if i<level else .28)))
 
-func _taiji(center:Vector2,r:float,rotation_angle:float,k:float):
-	var light=_alpha(IVORY,k)
-	var black=_alpha(Color("242224"),k)
-	draw_set_transform(center,rotation_angle)
-	draw_circle(Vector2.ZERO,r,black,true,-1.,true)
-	draw_arc(Vector2.ZERO,r*.5,-PI*.5,PI*.5,24,light,r,true)
-	draw_circle(Vector2(0.,-r*.5),r*.51,light,true,-1.,true)
-	draw_circle(Vector2(0.,r*.5),r*.51,black,true,-1.,true)
-	draw_circle(Vector2(0.,-r*.5),r*.15,black,true,-1.,true)
-	draw_circle(Vector2(0.,r*.5),r*.15,light,true,-1.,true)
-	draw_set_transform(Vector2.ZERO)
+func _technique(at,slot,key,cd,active,ready,title,k):
+	var p=at+Vector2(0.,-3. if active else 0.)
+	var src=Rect2(288.*slot,0.,288.,288.)
+	var span=[67.,59.,63.,71.][slot]
+	var box=Rect2(p-Vector2.ONE*span*.5,Vector2.ONE*span)
+	var shade=GLAZE if active else PAPER
+	if slot==3 and ready:
+		draw_set_transform(p,-.32)
+		_wash_strip(DRY,Rect2(-54.,-22.,106.,45.),_alpha(CINNABAR,.96*k))
+		_leaf(Vector2(-29.,29.),Vector2(49.,2.),5.8,_alpha(CINNABAR,.81*k))
+		draw_set_transform(Vector2.ZERO)
+	draw_texture_rect_region(FORMS,Rect2(box.position+Vector2(1.,2.),box.size),src,_alpha(DARK,k))
+	draw_texture_rect_region(FORMS,box,src,_alpha(shade,k*(1. if ready or active else .34)))
+	if cd>0. and not active:
+		var max_cd=[CAST.ART_COOLDOWN,CAST.VORTEX_COOLDOWN,CAST.Flight.PASS_CD][slot]
+		var part=clampf(cd/max_cd,0.,1.)
+		var crop=Rect2(box.position+Vector2(0.,span*part),Vector2(span,span*(1.-part)))
+		var uv=Rect2(src.position+Vector2(0.,288.*part),Vector2(288.,288.*(1.-part)))
+		if part<.999:draw_texture_rect_region(FORMS,crop,uv,_alpha(shade,.63*k))
+		_wash_strip(DRY,Rect2(at.x-42.,at.y-13.,84.,30.),_alpha(SOOT,k*.83))
+		_txt("%.1f"%maxf(.1,cd),at.x,at.y,21,_alpha(IVORY,k),SONG,true,.96)
+	var px=21
+	while px>12 and _width(key,SONG,px)>105.:px-=1
+	_txt(key,at.x,at.y+39.,px,_alpha(shade,k),SONG,true,.9)
+	_tracked(title,at.x,at.y+65.,18,_alpha(IVORY,k*(.96 if ready or active else .72)),1.,SONG,true,.93)
 
-func _skill_mark(data,at,k):
-	var cd=data.get("cool",0.)
-	var fill=data.get("cool_fraction",0.)
-	var active=data.get("vortex",0.)>0.
-	_mist(at.x-20.,at.y+15.,300.,174.,_alpha(SOOT,k*.681))
-	_gem(at.x,at.y,46.,_alpha(Color("100f11"),k*.83))
-	_gem(at.x,at.y,43.,_alpha(POISE if active else IVORY,(.30 if cd>0. else .86)*k),false,1.6)
-	_taiji(at,21.,-.43+clock*(3.7 if active else .17),k*(.084 if cd>0. and not active else 1.))
-	if cd>0.:
-		var marks=PackedVector2Array([Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT,Vector2.UP])
-		for i in 4:
-			var portion=clampf((1.-fill)*4.-i,0.,1.)
-			if portion>.001:draw_line(at+marks[i]*43.,at+marks[i].lerp(marks[i+1],portion)*43.,_alpha(POISE,k),2.6,true)
-		if not active:_txt("%.1f"%maxf(.1,cd),at.x,at.y-1.,25,_alpha(IVORY,k),PEN,true,.9)
-	_keycap(prefs.label("taiji"),at.x-45.,at.y+26.,k,active,24.)
-	_keycap(prefs.label("taiji_alt"),at.x+45.,at.y+26.,k,active,24.)
-	_tracked("太极卸劲",at.x,at.y+59.,19,_alpha(IVORY,.96*k),2.,PEN,true,.8)
+func _skills(data,y,k):
+	var flight=data.get("flight",false)
+	var duel=data.duel
+	var start=1810.-116.*(int(duel)+2*int(flight))
+	var span=1810.-start+264.
+	_mist((1810.+start)*.5,y+26.,span*1.23,203.,_alpha(DARK,k*.78))
+	var at=Vector2(start,y)
+	_technique(at,0,prefs.label("art"),data.art_cool,data.art_step>=0,data.art_cool<=0.,TECHNIQUES[0],k)
+	if duel:
+		at.x+=116.
+		_technique(at,1,prefs.text("{taiji} / {taiji_alt}"),data.cool,data.vortex>0.,data.cool<=0.,TECHNIQUES[1],k)
+	if not flight:return
+	var lit=data.get("heart",0.)>0.
+	var level=data.get("force",0)
+	var move=data.get("flight_move","")
+	var cd=data.get("flight_cd",0.)
+	at.x+=116.
+	_technique(at,2,prefs.label("flight"),cd,move in ["pass","dive","cross","lift"],cd<=0. and (not lit or level>0),"飞光掠影" if lit else TECHNIQUES[2],k)
+	at.x+=116.
+	_technique(at,3,prefs.label("ultimate"),0.,move in ["gather","fall"],lit or level==6,"一剑开天" if lit else TECHNIQUES[3],k)
+	_six(at-Vector2(0.,38.),level,lit,k)
+	if lit and move!="fall":
+		_txt("剑心通明  %.1f"%data.heart,at.x-118.,at.y-46.,18,_alpha(GLAZE,k),SONG,true,.96)
 
 func _blade_meter(data,y,k):
-	var charge=clampf(data.get("charge_value",0.),0.,3.)
-	var x=133.
-	_mist(x+82.,y-2.,705.,230.,_alpha(SOOT,k*.72))
-	_mist(x-45.,y+6.,104.,104.,_alpha(SOOT,.84*k))
-	# Broken brush circle around the blade rather than a frame round the bars.
-	var center=Vector2(x-45.,y+6.)
-	for j in 3:
-		var start=[-2.74,-1.53,.30][j]
-		draw_arc(center,29.+j*1.91,start,start+[3.44,1.28,3.77][j],36,_alpha(RING,k*[.72,.38,.70][j]),[2.51,1.11,1.55][j],true)
-	_txt("剑",center.x,center.y-2.,42,_alpha(POISE if charge>=1. else IVORY,k),BRUSH,true,.77)
-	_meter(x,y-8.,265.,13.,data.hp*.01,_old_hp*.01,VITAL if data.hp>28. else HOT,k)
-	var energy=data.get("qi",100.)*.01
-	_meter(x+2.,y+13.,223.,7.,energy,energy,QI if energy>.19 else HOT,k)
-	var cap=data.get("charge_limit",1)
-	for j in cap:
-		var base=Vector2(x+j*27.+6.,y-23.)
-		var gain=clampf(charge-j,0.,1.)
-		var col=RING.lerp(Color("ffe396"),gain)
-		_leaf(base-Vector2(2.,-1.),base+Vector2(22.,-7.),5.,_alpha(SOOT,.86*k))
-		_leaf(base,base+Vector2(20.,-6.),3.,_alpha(col,k*(.49+.51*gain)))
-		if gain>.01:
-			_mist(base.x+10.,base.y-3.,51.,27.,_alpha(POISE,.47*gain*k))
-			_line(base.x,base.y,base.x+19.*gain,base.y-6.*gain,_alpha(IVORY,k),1.75)
-	var chain=data.get("chain",-1)
-	var count=mini(cap,floori(charge+.000001))
-	var caption="无名剑法　%d / %d 刃"%[count,cap]
-	if chain>=0:caption="连斩　%d / 4"%[chain+1]
-	var sequence=data.get("art_step",-1)
-	if sequence>=0:caption=("出畏之" if sequence==0 else "执讯连连")+"　%d / 3"%(sequence+1)
-	_txt(caption,x+91.,y-32.,19,_alpha(IVORY,k),PEN,false,.9)
-	var shield=data.get("shield",0.)
-	if shield>0.:
-		_mist(x+131.,y-65.,456.,82.,_alpha(SOOT,.59*k))
-		_txt("真气盾",x,y-66.,19,_alpha(GLAZE,k),PEN,false,.9)
-		_meter(x+73.,y-68.,107.,6.,shield/CAST.SHIELD_MAX,0.,GLAZE,k)
-		_txt("%.1f 秒"%maxf(.1,data.shield_time),x+196.,y-66.,18,_alpha(IVORY,k),SONG,false,.85)
-	var labels=[prefs.label("attack"),prefs.label("attack_alt")]
-	var p=x
-	for s in labels:
-		var width=_cap_width(s,24.)
-		_keycap(s,p+width*.5,y+44.,k,charge>0.,24.)
-		p+=width+7.
-	_txt("长按蓄力",p+3.,y+43.,17,_alpha(IVORY,k),SONG,false,.86)
+	var x=56.
+	var charge=clampf(data.charge_value,0.,3.)
+	var mask=data.get("docked",0)
+	var count=mini(data.charge_limit,floori(charge+.000001))
+	var suspended=data.suspended>=0
+	var engraving=Vector2(x+83.,y-17.)
+	_mist(x+122.,y+4.,526.,127.,_alpha(SOOT,.69*k))
+	_tracked(progress.sword,x,y-28.,30,_alpha(IVORY,k),3.,BRUSH,false,.94)
+	if suspended or charge>0.:
+		for i in (3 if suspended else data.charge_limit):
+			var low=engraving+Vector2(19.*i,0.)
+			var axis=Vector2(15.,-25.)
+			var solid=not suspended or mask & (1<<i)
+			var tone=GLAZE if i<count else PEARL
+			var a=k*(1. if solid else .21)
+			_leaf(low,low+axis,2.3,_alpha(tone,a*.82))
+			_line(low.x-.5,low.y,low.x+15.,low.y-25.,_alpha(tone,a*.72),.96)
+			_leaf(low+Vector2(-3.,-7.),low+Vector2(10.,-1.),1.27,_alpha(tone,a))
+			var pct=clampf(charge-i,0.,1.)
+			if pct>0. and solid:
+				_leaf(low,low+axis*pct,3.6,_alpha(GLAZE,k))
+				if pct>=.999:_line(low.x,low.y,low.x+15.,low.y-25.,_alpha(Color.WHITE,k),1.85)
+	var hint=""
+	if charge>.01:hint=["引剑","一响","二响","三响"][count]
+	if data.chain>=0:hint="连斩  "+["一","二","三","四"][data.chain]
+	if data.art_step>=0:hint="出畏之" if data.art_step==0 else "执讯连连"
+	_txt(hint,x+164.,y-26.,18,_alpha(PEARL,k),SONG,false,.94)
+	_meter(x,y,301.,12.,data.hp*.01,_old_hp*.01,BLOOD,k)
+	_meter(x,y+21.,259.,5.,data.qi*.01,_old_qi*.01,BREATH,k)
+	if data.shield>0.:
+		var top=y-65.
+		_mist(x+127.,top,396.,56.,_alpha(SOOT,k*.63))
+		_txt("真气盾  %d"%ceili(data.shield),x,top,18,_alpha(GLAZE,k),SONG,false,.92)
+		_meter(x+105.,top-2.,93.,4.,data.shield/CAST.SHIELD_MAX,0.,GLAZE,k)
+		_txt("%.1f 秒"%maxf(.1,data.shield_time),x+218.,top,18,_alpha(IVORY,k),SONG,false,.92)
 
 func _practice(data,k):
-	if data.map!="ridge" and data.shield_time<=0. and data.charge_value<=0. and data.art_step<0 and data.chain<0:
-		if data.hp<99.9:_meter(54.,760.,229.,9.,data.hp*.01,data.hp*.01,IVORY,1.)
+	if data.map not in ["ridge","cliff"] and data.shield_time<=0. and data.charge_value<=0. and data.art_step<0 and data.chain<0:
+		if data.hp<99.9:_meter(54.,760.,229.,9.,data.hp*.01,data.hp*.01,BLOOD,k)
 		return
-	_blade_meter(data,730.,k)
-	_art_mark(data,Vector2(1804.,694.),k)
+	_blade_meter(data,733.,k)
+	_skills(data,699.,k)
 	_special(data,k)
 
 func _special(data,k):
@@ -199,6 +177,7 @@ func _special(data,k):
 	var side=1. if anchor.x>pos.x else -1.
 	anchor.x=clampf(anchor.x+side*(113. if strong else 93.),158.,1762.)
 	anchor.y=clampf(anchor.y-88.-age*32.,176.,622.)
+	if data.get("suspended",-1)>=0 and not strong:anchor.y-=57.
 	draw_set_transform(anchor,-.095 if strong else -.044,Vector2.ONE*(.76+t*.166))
 	# A soft ink pool with a scattering of dry tips. Keep the full glyph
 	# silhouette readable throughout hit stop, even on bright paving.
@@ -241,16 +220,15 @@ func _inscription(data,k):
 func _duel(data,k):
 	if k<=.003:return
 	var rise=(1.-_pop(_duel_age/.316))*-23.
-	_ramp(0,0,1920,121,false,Color(.009,.009,.006,.32*k),false,1.56)
-	_mist(960.,50.+rise,1190.,178.,_alpha(SOOT,k*.57))
-	_tracked(book.dialogues.swordsman.name,960.,31.+rise,34,_alpha(IVORY,k),6.,BRUSH,true,.81)
-	_meter(666.,57.+rise,588.,10.,data.enemy_hp*.01,_old_enemy_hp*.01,VITAL,k)
-	_meter(683.,74.+rise,554.,5.,data.posture*.01,_old_posture*.01,POISE,k)
-	_flourish(Vector2(666.,64.+rise),-1.,k)
-	_flourish(Vector2(1254.,64.+rise),1.,k)
-	_blade_meter(data,730.-rise,k)
-	_art_mark(data,Vector2(1647.,694.-rise),k)
-	_skill_mark(data,Vector2(1804.,694.-rise),k)
+	_wash_strip(STROKE,Rect2(855.,5.+rise,210.,51.),_alpha(SOOT,.66*k))
+	_tracked(book.dialogues[opponent(data.map)].name,960.,29.+rise,30,_alpha(IVORY,k),6.,BRUSH,true,.92)
+	_meter(716.,53.+rise,488.,10.,data.enemy_hp*.01,_old_enemy_hp*.01,BLOOD,k)
+	_meter(730.,70.+rise,460.,4.,data.posture*.01,_old_posture*.01,BREATH,k)
+	if data.broken:
+		_wash_strip(DRY,Rect2(908.,77.+rise,104.,28.),_alpha(CINNABAR,k))
+		_tracked("破势",960.,90.+rise,18,_alpha(BREATH,k),3.,SONG,true,.91)
+	_blade_meter(data,733.-rise,k)
+	_skills(data,699.-rise,k)
 	_inscription(data,k)
 	if data.finish_age>=0.:return
 	_special(data,k)
@@ -259,4 +237,3 @@ func _duel(data,k):
 		var w=maxf(263.,_width(bark_text,SONG,25)+145.)
 		_mist(960.,688.,w*1.48,101.,_alpha(SOOT,.77*a))
 		_tracked(bark_text,960.,686.,24,_alpha(IVORY,a),1.64,SONG,true,.84)
-

@@ -1,9 +1,10 @@
 extends Node3D
-## 第一章入口。剧本和任务从 data 加载。世界、演出、镜头、声景和台本相互独立。
+## 游历入口。剧本和任务从 data 加载。世界、演出、镜头、声景和台本相互独立。
 const SteelPool=preload("res://code/steel_pool.gd")
 var sheets=SteelPool.new()
 const Town=preload("res://code/town.gd")
 const Annex=preload("res://code/annex.gd")
+const Mountain=preload("res://code/mountain.gd")
 const Land=preload("res://code/land.gd")
 const Materials=preload("res://code/materials.gd")
 const Lens=preload("res://code/lens.gd")
@@ -20,7 +21,9 @@ var settings_origin=""
 var prior_window=Rect2i()
 const SAVE="user://travel.json"
 const START=Vector2(.0,.4)
-const SPAWN={"town":START,"ridge":Vector2(0,4.6),"room":Vector2(0,3.18)}
+const SPAWN={"town":START,"ridge":Vector2(0,4.6),"room":Vector2(0,3.18),
+	"trail":Vector2(0,8.),"cliff":Vector2(0,4.1)}
+var preview=""
 var book:Dictionary
 var mats
 var land
@@ -68,17 +71,34 @@ const STREET_LINES={
 	"guest2":["竹林里又有剑声了。","再添一碗罢。"]
 }
 
+func _use_lite() -> bool:
+	var args=OS.get_cmdline_user_args()
+	if "--quality" in args:return false
+	if "--lite" in args:return true
+	if ProjectSettings.has_setting("huaidu/lite"):
+		return ProjectSettings.get_setting("huaidu/lite")
+	# Keep the reference captures on their original settings. Select by the
+	# actual rendering device, not the processor on a dual-GPU laptop.
+	return not qa and "iris xe" in RenderingServer.get_video_adapter_name().to_lower().replace("(r)","")
+
 func _ready():
 	opened_at=Time.get_ticks_msec()
-	if OS.get_cmdline_user_args().has("--lab") or qa:
+	for district in ["ridge","trail","cliff","practice"]:
+		if "--r10-"+district in OS.get_cmdline_user_args():preview=district
+	if "--r11-practice" in OS.get_cmdline_user_args():preview="practice"
+	if "--r12-practice" in OS.get_cmdline_user_args():preview="practice"
+	if preview!="":
+		savefile=""
+	elif OS.get_cmdline_user_args().has("--lab") or qa:
 		qa=true
 		savefile="user://proof.json"
 	else:settings_file=Preferences.PATH
+	mats=Materials.new()
+	mats.lite=_use_lite()
 	if not qa:_fit_desktop()
 	book=JSON.parse_string(FileAccess.get_file_as_string("res://data/文案剧本.json"))
 	get_window().title=book.meta.title+"　"+book.meta.chapter
 	get_tree().auto_accept_quit=false
-	mats=Materials.new()
 	music=Music.new()
 	music.name="Soundscape"
 	add_child(music)
@@ -89,7 +109,7 @@ func _ready():
 	rig.setup(mats)
 	sheets.name="TemperedInk"
 	add_child(sheets)
-	sheets.setup(rig.cam)
+	sheets.setup(rig.cam,mats.lite)
 	var ui=CanvasLayer.new()
 	ui.layer=6
 	ui.name="Ink"
@@ -127,6 +147,7 @@ func _ready():
 		cast.fx.prewarm(cast._point(cast.pos))
 		sheets.warm(cast._eye(cast.pos))
 		RenderingServer.frame_post_draw.connect(_warmed,CONNECT_ONE_SHOT)
+	elif preview!="":_preview()
 	print("HUAIDU ",Engine.get_version_info().string," | ",RenderingServer.get_current_rendering_method()," | ",RenderingServer.get_video_adapter_name()," | start ms ",Time.get_ticks_msec()-opened_at)
 
 func _warmed():
@@ -141,9 +162,34 @@ func _warmed():
 		await RenderingServer.frame_post_draw
 		cast.fx.wipe()
 		await RenderingServer.frame_post_draw
+	if preview!="":_preview()
 	_update_ui(0.)
 	veil.color.a=0.
 	warming=false
+
+func _preview():
+	# Standalone practice, with no reads or writes to either player file.
+	playing=true
+	ink.progress.merge({"quest":"q4_done","bamboo":true,"closing":true,"rank":"A",
+		"three_swords":preview in ["cliff","practice"]},true)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--sword="):
+			var key=arg.trim_prefix("--sword=")
+			for i in ink.heads.blades.size():
+				var label=ink.heads.blades[i].name
+				if key==str(i+1) or key==label:ink.progress.sword=label
+	var id="cliff" if preview=="practice" else preview
+	mount(id,Vector2(-2.6,2.35) if preview=="practice" else SPAWN[id])
+	ink.explore()
+	ink.banner(id)
+	if preview=="practice":
+		cast.turn_toward(land.npcs.dummy)
+		cast.gait.clear(cast._dir_index(cast.facing))
+		cast.swords.reset(cast)
+		if cast.flight.training:
+			ink.notice(prefs.text("{flight} 突进　{ultimate} 开阵　按住 {flight} 追斩，松手留势　再按 {ultimate} 收剑"),5.)
+		else:ink.notice(prefs.text("[ / ] 换剑　　按 {art} 起盾，长按 {attack_alt} 听满三响再松手。"),5.)
+	_update_ui(0.)
 
 func _fit_desktop():
 	var win=get_window()
@@ -151,6 +197,7 @@ func _fit_desktop():
 	var work=DisplayServer.screen_get_usable_rect(win.current_screen)
 	if work.size.x<640 or work.size.y<360:return
 	var max_width=minf(work.size.x-36.,(work.size.y-78.)*64./27.)
+	if mats.lite:max_width=minf(max_width,1280.)
 	if win.size.x>max_width:
 		var scale0=maxi(10,floori(max_width/64.))
 		win.size=Vector2i(64,27)*scale0
@@ -238,6 +285,7 @@ func _build(id):
 	add_child(folder)
 	var tile=Land.new(id,folder)
 	if id=="town":Town.new(mats).build(tile)
+	elif id in ["trail","cliff"]:Mountain.new(mats).build(tile)
 	else:Annex.new(mats).build(tile)
 	cache[id]=tile
 	return tile
@@ -266,6 +314,7 @@ func mount(id,location):
 	narrator=false
 	ink.visible=true
 	if is_instance_valid(cast):
+		cast.flight.reset()
 		cast.fx.wipe()
 		land.root.visible=false
 		land.root.process_mode=Node.PROCESS_MODE_DISABLED
@@ -277,6 +326,14 @@ func mount(id,location):
 	if id=="town":_open_tea(0.)
 	if id=="ridge":
 		land.marks.swordsman.p=land.npcs.swordsman
+		var open=ink.road_open()
+		land.dynamic.rail.visible=not open
+		if open:
+			if not land.dynamic.has("road"):Mountain.new(mats).north_road(land)
+			land.mark("ascent",0.,-5.3,1.55,1.45)
+		else:land.marks.erase("ascent")
+		if land.dynamic.has("road"):land.dynamic.road.visible=open
+	if id=="cliff":land.marks.swordsman.p=land.npcs.swordsman
 	location=_free_start(id,location)
 	if ensembles.has(id):
 		cast=ensembles[id][0]
@@ -298,16 +355,25 @@ func mount(id,location):
 		air.setup(land,rig)
 		ensembles[id]=[cast,air]
 	cast.hp=clampf(hp,1.,100.)
+	cast.flight.training=id=="cliff" and "--r12-practice" in OS.get_cmdline_user_args()
+	cast.flight.reset()
 	cast.assist=prefs.values.assist
+	var blade=ink.blade_index()
+	ink.progress.sword=ink.heads.blades[blade].name
+	cast.equip(blade)
 	rig.tick(.001,cast.pos,true)
 	air.tick(.001)
-	if id=="ridge" or id=="room":cast.turn_toward(Vector2(0,-5.))
+	if id in ["trail","cliff"]:
+		cast.turn_toward(cast.pos+Vector2.UP)
+		cast.set_swords(ink.progress.three_swords)
+	elif id=="ridge" or id=="room":cast.turn_toward(Vector2(0,-5.))
 	elif absf(cast.pos.x-5.03)<.1:cast.turn_toward(cast.pos+Vector2.DOWN)
+	get_window().title=book.meta.title+"　"+(book.mountain.chapter if id in ["trail","cliff"] else book.meta.chapter)
 	near=""
 	last_dialogue=""
 	dialogue_delay=0.
 	music.listener=cast.pos
-	if id=="ridge" and playing:music.play("draw",cast.hero.position,-7.)
+	if land.arena and playing:music.play("draw",cast.hero.position,-7.)
 	just_arrived=.32
 	chat_wait=.38
 	ink.chatter={}
@@ -329,6 +395,8 @@ func change_map(destination):
 	var spawn=SPAWN[destination]
 	if destination=="town":
 		spawn=Vector2(5.03,-15.03) if previous=="ridge" else Vector2(2.59,-.622)
+	elif destination=="ridge" and previous=="trail":spawn=Vector2(0,-3.48)
+	elif destination=="trail" and previous=="cliff":spawn=Vector2(0,-7.665)
 	if previous=="room" or destination=="room":music.play("door_close" if previous=="room" else "door",cast.hero.position,-6.)
 	_release_controls()
 	var opening=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
@@ -343,22 +411,27 @@ func change_map(destination):
 	rig.cam.cull_mask=0
 	land.root.visible=false
 	rig.sub.render_target_update_mode=SubViewport.UPDATE_DISABLED
-	await RenderingServer.frame_post_draw
+	await _crossing_frame()
 	mount(destination,spawn)
-	await RenderingServer.frame_post_draw
+	if previous in ["trail","cliff"] and destination!="cliff":cast.turn_toward(cast.pos+Vector2.DOWN)
+	await _crossing_frame()
 	rig.cam.cull_mask=layers
 	staging=false
 	var departing=previous=="room" and destination=="town"
 	if departing:_open_tea(1.)
 	ink.explore()
 	ink.banner(destination)
-	await RenderingServer.frame_post_draw
+	await _crossing_frame()
 	var t=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
 	t.tween_property(veil,"color:a",0.,.391)
 	if departing:t.tween_method(_open_tea,1.,0.,.424).set_delay(.171)
 	await t.finished
 	transition=false
 	_store(true)
+
+func _crossing_frame():
+	if DisplayServer.get_name()=="headless":await get_tree().process_frame
+	else:await RenderingServer.frame_post_draw
 
 func _duel_end(won,rank):
 	_release_controls()
@@ -386,6 +459,7 @@ func _read_record(path):
 	return Storage.read(path,SPAWN.keys(),book.quests.keys())
 
 func read_save():
+	if savefile.is_empty():return {}
 	_wait_for_save()
 	for f in [savefile,savefile+".last",savefile+".before"]:
 		var record=_read_record(f)
@@ -396,6 +470,7 @@ func save_now():
 	_store(false)
 
 func _store(background):
+	if savefile.is_empty():return
 	if not background:_wait_for_save()
 	if not playing or not is_instance_valid(cast) or transition:return
 	var here=return_pos if tea>0. else cast.pos
@@ -428,6 +503,7 @@ func _resume():
 		_start()
 		return
 	playing=true
+	ink.progress=ink.FRESH.duplicate()
 	for key in ink.progress:
 		if record.progress.has(key) and typeof(record.progress[key])==typeof(ink.progress[key]):
 			ink.progress[key]=record.progress[key]
@@ -457,6 +533,7 @@ func _start():
 	cast.heal()
 	playing=true
 	ink.progress=ink.FRESH.duplicate()
+	cast.equip(ink.blade_index())
 	ink.explore()
 	ink.districts.clear()
 	ink.banner("town")
@@ -467,7 +544,7 @@ func _start():
 func _meet():
 	if ink.blocked or rig.photo or cast.duel or cast.busy or tea>0. or since_interact<.141 or just_arrived>0.:return
 	var key=land.interact(cast.pos)
-	if key.is_empty():return
+	if key.is_empty() or (key=="dummy" and (cast.flight.heart>0. or cast.flight.pass_age<1.)):return
 	since_interact=0.
 	_release_controls()
 	if land.marks.has(key):
@@ -492,7 +569,19 @@ func _action(key):
 			pending=true
 			_store(true)
 		"quit":leave()
-		"town","ridge","room":change_map(key)
+		"town","ridge","room","trail","cliff":change_map(key)
+		"learn":
+			cast.set_swords(true,true)
+			music.play("chime3",cast.hero.position,-8.)
+		"equip":
+			var blade=ink.blade_index()
+			cast.equip(blade)
+			if not cast.duel:
+				music.play("chime%d"%(blade+1),cast.hero.position,-13.)
+				if ink.mode=="explore":
+					ink.notice("%s　·　%s"%[ink.progress.sword,ink.heads.blades[blade].art],1.33)
+				_store(true)
+			else:pending=true
 		"duel":
 			ink.detail=false
 			ink.memo_age=16.
@@ -556,6 +645,7 @@ func _input(event):
 		if prefs.held.erase(code):
 			if act in ["attack","attack_alt"]:cast.command("attack_up",source)
 			elif act=="guard":cast.command("guard_up",source)
+			elif act=="flight":cast.command("flight_up")
 		return
 	if transition or camera_roll.taking:return
 	var key=code if code>0 else KEY_NONE
@@ -612,7 +702,10 @@ func _input(event):
 			rig.focus_bias=0.
 		return
 	if tea>0.:return
-	if act in ["attack","attack_alt","guard","dash"]:
+	if key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
+		ink.equip(ink.blade_index()+(-1 if key==KEY_BRACKETLEFT else 1))
+		return
+	if act in ["attack","attack_alt","guard","dash","flight","ultimate"]:
 		if prefs.held.has(code):return
 		prefs.held[code]=true
 	match act:
@@ -622,15 +715,17 @@ func _input(event):
 			else:_meet()
 		"attack","attack_alt":cast.command("attack",source)
 		"art":cast.command("art")
+		"flight","ultimate":
+			if cast.wenyan and cast.swords:cast.command(act)
 		"dash":
-			if cast.duel or land.map=="ridge":cast.command("dash")
+			if cast.duel or land.arena:cast.command("dash")
 		"parry":cast.command("parry")
 		"guard":cast.command("guard",source)
 		"taiji","taiji_alt":
 			if cast.duel:cast.command("taiji")
 
 func _street(dt):
-	if not active or cast.duel or cast.busy or land.map=="ridge" or ink.detail:
+	if not active or cast.duel or cast.busy or land.arena or ink.detail:
 		ink.chatter={}
 		return
 	chat_wait-=dt
@@ -661,6 +756,7 @@ func _street(dt):
 
 func _update_ui(dt):
 	near=land.interact(cast.pos) if not cast.duel and not cast.busy and not transition and tea<=0. and just_arrived<=0. else ""
+	if near=="dummy" and (cast.flight.heart>0. or cast.flight.pass_age<1.):near=""
 	var anchor=Vector2.ZERO
 	if near!="":
 		var m=land.marks[near]
@@ -677,7 +773,7 @@ func _update_ui(dt):
 		"enemy_hp":cast.enemy_hp,"posture":cast.posture,"day":rig.day,"rain":rig.rain,
 		"available":not cast.busy and tea<=0. and not transition and not rig.photo}
 	if cast.duel:data.merge(cast.battle_ui())
-	elif land.map=="ridge" or cast.armed or cast.shield_time>0.:
+	elif land.arena or cast.armed or cast.shield_time>0.:
 		data.merge(cast.sword_ui())
 	_street(dt)
 	ink.tick(dt,data)
@@ -707,12 +803,13 @@ func _process(delta):
 		if previous_z> -20.437 and cast.pos.y<= -20.437 and absf(cast.pos.x-5.03)<1.118:
 			change_map("ridge")
 	rig.finisher=cast.focus
+	rig.action_shot(cast,dt)
 	rig.duel_intro=1.-smoothstep(0.,.8,cast.match_age) if cast.duel else 0.
 	rig.tick(dt,cast.pos,false,cast.duel,cast.enemy_pos)
 	air.tick(dt)
 	_update_ui(dt)
 	music.tick(dt,cast,rig,ink.mode=="menu")
-	if active and not cast.duel:
+	if active and not cast.duel and not savefile.is_empty():
 		autosave+=dt
 		if cast.walking:pending=true
 		if pending and autosave>7.:_store(true)

@@ -8,7 +8,7 @@ const SETTINGS_LOOK=Rect2(902,710,231,65)
 const SETTINGS_MUTE=Rect2(895,179,157,39)
 const KEY_GROUPS=[
 	["up","left","down","right","dash","interact","task"],
-	["attack","attack_alt","parry","guard","art","taiji","taiji_alt"],
+	["attack","attack_alt","parry","guard","art","taiji","taiji_alt","flight","ultimate"],
 	["bag","photo","snapshot","time","rain","mute","fullscreen"]
 ]
 const LEVELS=[["master","总音量"],["music","音乐"],["sfx","刀剑音效"],["ambient","环境氛围"]]
@@ -53,7 +53,7 @@ func settings_weather_rect(i):
 func settings_key_rect(id):
 	for col in KEY_GROUPS.size():
 		var row=KEY_GROUPS[col].find(id)
-		if row>=0:return Rect2(621.+390.*col,157.+62.*row,346.,54.)
+		if row>=0:return Rect2(621.+390.*col,151.+51.*row,346.,50.)
 	return Rect2()
 
 func settings_slider_rect(i):
@@ -91,7 +91,21 @@ func _settings_note(line,error=false):
 	action.emit("tick")
 
 func _settings_key(i):
-	return KEY_GROUPS[floori(i/7.)][i%7]
+	for group in KEY_GROUPS:
+		if i<group.size():return group[i]
+		i-=group.size()
+	return ""
+
+func _move_key(dx,dy):
+	var id=_settings_key(_setting_focus)
+	for col in KEY_GROUPS.size():
+		var row=KEY_GROUPS[col].find(id)
+		if row<0:continue
+		var target=posmod(col+dx,KEY_GROUPS.size())
+		var rows=KEY_GROUPS[target].size()
+		_setting_focus=posmod(row+dy,rows) if dy else mini(row,rows-1)
+		for i in target:_setting_focus+=KEY_GROUPS[i].size()
+		return
 
 func _listen_for(i):
 	_setting_focus=i
@@ -144,7 +158,7 @@ func _settings_click():
 			if SETTINGS_RESET.has_point(mouse_pos):
 				_reset_controls()
 				return
-			for i in 21:
+			for i in prefs.BINDINGS.size():
 				if settings_key_rect(_settings_key(i)).has_point(mouse_pos):
 					_listen_for(i)
 					return
@@ -187,11 +201,8 @@ func _settings_keyboard(key,shortcut):
 		1:
 			if key==KEY_BACKSPACE:_reset_controls()
 			elif enter:_listen_for(_setting_focus)
-			elif dy:
-				_setting_focus+=posmod(_setting_focus%7+dy,7)-_setting_focus%7
-				action.emit("tick")
-			elif dx:
-				_setting_focus=posmod(_setting_focus+dx*7,21)
+			elif dx or dy:
+				_move_key(dx,dy)
 				action.emit("tick")
 		2:
 			if dy:
@@ -433,7 +444,7 @@ func _settings_title(s,x,k):
 
 func _controls_page(k):
 	for col in 3:_settings_title(["行止","剑术","游历"][col],652.+390.*col,k)
-	for i in 21:
+	for i in prefs.BINDINGS.size():
 		var id=_settings_key(i)
 		var box=settings_key_rect(id)
 		var c=box.get_center()

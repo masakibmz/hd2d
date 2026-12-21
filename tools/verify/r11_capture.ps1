@@ -1,0 +1,53 @@
+# Run under PowerShell on Windows. The invisible parent is never shown.
+# Do not use screen capture. The child renderer writes its own SubViewport.
+param([string]$Work=$env:HDWORK, [string]$FFmpeg='ffmpeg')
+$ErrorActionPreference='Stop'
+if (!$Work) { throw 'Set HDWORK to a new capture directory.' }
+$root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
+$engine=Join-Path $root 'engine/Godot_v4.5.2-stable_win64.exe'
+$env:HDWORK=[IO.Path]::GetFullPath($Work)
+$env:APPDATA=Join-Path $env:HDWORK 'appdata'
+$env:HDSHOTS=Join-Path $root '实机照片/R11_气剑'
+New-Item -ItemType Directory -Force -Path $env:APPDATA,$env:HDSHOTS | Out-Null
+$picture=Join-Path $env:HDWORK 'r11.mjpg'
+$mixer=Join-Path $env:HDWORK 'mixer.avi'
+$log=Join-Path $env:HDWORK 'movie.log'
+$final=Join-Path $env:HDSHOTS '槐渡问剑·三剑去来.mp4'
+if((Test-Path -LiteralPath $picture) -or (Test-Path -LiteralPath $mixer)){ throw 'Select a fresh capture directory.' }
+Add-Type -AssemblyName System.Windows.Forms
+$parent=[System.Windows.Forms.Form]::new()
+$parent.ShowInTaskbar=$false
+$parent.StartPosition='Manual'
+$parent.Location=[System.Drawing.Point]::new(-5200,-4000)
+$parent.ClientSize=[System.Drawing.Size]::new(320,136)
+$parent.WindowState='Minimized'
+try {
+    $parentId=$parent.Handle.ToInt64()
+    if(!$parentId -or $parent.Visible){throw 'No hidden parent.'}
+    $opts=@('--path','.', '--wid', "$parentId", '--single-window', '--position','-5200,-4000',
+        '--resolution','320x136', '--disable-render-loop', '--disable-vsync', '--fixed-fps','60',
+        '--write-movie',"`"$mixer`"", '--log-file',"`"$log`"", '--quit-after','1850',
+        '--script','tools/verify/r11_film.gd')
+    $child=Start-Process -FilePath $engine -WorkingDirectory $root -ArgumentList $opts -WindowStyle Hidden -PassThru
+    while(!$child.WaitForExit(250)){[System.Windows.Forms.Application]::DoEvents()}
+    if($child.ExitCode -ne 0){throw "MovieWriter failed. See $log"}
+} finally {
+    $parent.Dispose()
+}
+$lines=Get-Content -Encoding utf8 -LiteralPath $log
+$check=$lines | Select-String -Pattern 'R11 FILM (\d+) frames \d+ checks 0 failures'
+if(!$check -or ($lines -match 'ERROR:')){throw "Incomplete take. See $log"}
+$count=[int]$check.Matches[0].Groups[1].Value
+$lines | Select-String -Pattern 'EXPOSURE|CUT |RETURN |TELLS |R11 FILM'
+$codec=@('-pix_fmt','yuv420p','-c:v','libx264','-crf','16','-preset','medium')
+$available=& $FFmpeg -v error -encoders
+if(!($available -match '\blibx264\b')){$codec=@('-pix_fmt','nv12','-c:v','h264_qsv','-global_quality','18','-preset','slow')}
+# Remove the warm-up. The offscreen readback trails the mix by one frame.
+# 48 kHz / 60 Hz = 800 stereo samples per rendered frame.
+$count-=13
+$end=($count+12)*800
+$video='trim=start_frame=13,setpts=PTS-STARTPTS'
+$sound="atrim=start_sample=9600:end_sample=$end,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.15"
+& $FFmpeg -v error -n -f mjpeg -framerate 60 -i $picture -i $mixer -map 0:v:0 -map 1:a:0 -vf $video -af $sound -r 60 -fps_mode cfr -frames:v $count @codec -c:a aac -b:a 192k -movflags +faststart $final
+if($LASTEXITCODE -ne 0){throw 'Transcode failed.'}
+Get-Item -LiteralPath $final | Select-Object FullName,Length

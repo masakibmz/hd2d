@@ -44,7 +44,9 @@ func setup(source:Dictionary,save_exists:bool):
 	super.setup(source,save_exists)
 	for id in book.dialogues:
 		var record=book.dialogues[id]
-		portraits[id]=load("res://assets/faces/"+record.portrait+".png")
+		if record.portrait.is_empty():continue
+		var filename=record.portrait if record.portrait.contains(".") else record.portrait+".png"
+		portraits[id]=load("res://assets/faces/"+filename)
 
 func _alpha(c:Color,k:float)->Color:
 	return Color(c,clampf(k*c.a,0.,1.))

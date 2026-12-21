@@ -13,14 +13,15 @@ const BINDINGS={
 	"attack":-MOUSE_BUTTON_LEFT,"attack_alt":KEY_R,"parry":KEY_E,"guard":-MOUSE_BUTTON_RIGHT,
 	"dash":KEY_SHIFT,"art":KEY_5,"taiji":KEY_1,"taiji_alt":KEY_Q,"interact":KEY_F,
 	"bag":KEY_B,"task":KEY_TAB,"photo":KEY_V,"snapshot":KEY_P,"time":KEY_T,"rain":KEY_Y,
-	"mute":KEY_M,"fullscreen":KEY_F11
+	"mute":KEY_M,"fullscreen":KEY_F11,"flight":KEY_2,"ultimate":KEY_3
 }
 const names={
 	"up":"向上","left":"向左","down":"向下","right":"向右",
 	"attack":"出剑／蓄力","attack_alt":"出剑 · 副键","parry":"卸势","guard":"卸势／格挡",
 	"dash":"疾跑／闪避","art":"退亦有方","taiji":"太极卸劲","taiji_alt":"太极 · 副键",
 	"interact":"交互／处决","bag":"行囊／剑谱","task":"任务详情","photo":"取景","snapshot":"留影",
-	"time":"换时辰","rain":"切晴雨","mute":"静音","fullscreen":"切全屏"
+	"time":"换时辰","rain":"切晴雨","mute":"静音","fullscreen":"切全屏",
+	"flight":"御剑／追斩","ultimate":"开阵／终斩"
 }
 const DISPLAY={
 	-MOUSE_BUTTON_LEFT:"左键",-MOUSE_BUTTON_RIGHT:"右键",-MOUSE_BUTTON_MIDDLE:"中键",
@@ -57,6 +58,15 @@ func _name(code:int)->String:
 	if DISPLAY.has(code):return DISPLAY[code]
 	if code<0:return ""
 	return OS.get_keycode_string(code).replace("Kp ","小键").replace("Kp","小键")
+
+func _new_slot(id,checked,cfg):
+	# Old settings may already use 2/3. Only fill absent slots, and
+	# do not take a later binding that has not yet been visited.
+	var other=cfg.get_value("keys","ultimate",KEY_3) if id=="flight" else 0
+	var used=checked.values()
+	for code in [BINDINGS[id],KEY_4,KEY_6,KEY_7,KEY_8,KEY_9]+range(KEY_A,KEY_Z+1):
+		if code!=other and not code in used:return code
+	return 0
 
 func label(id:String)->String:
 	return _labels.get(id,"")
@@ -153,6 +163,10 @@ func restore(filename:String,legacy:Dictionary={}):
 			var checked={}
 			for id in BINDINGS:
 				var v=cfg.get_value("keys",id,BINDINGS[id])
+				# Pre-flight saves could already use 2 or 3. Keep every
+				# authored binding and fill only the two missing slots.
+				if id in ["flight","ultimate"] and not cfg.has_section_key("keys",id):
+					v=_new_slot(id,checked,cfg)
 				if not v is int or not _valid(v) or checked.values().has(v):break
 				checked[id]=v
 			if checked.size()==BINDINGS.size():keys=checked

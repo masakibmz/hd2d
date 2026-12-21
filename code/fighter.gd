@@ -3,6 +3,8 @@ extends AnimatedSprite3D
 ## independent engine clock would advance through a pause or a parry freeze.
 const HERO=preload("res://assets/sprites/hero/frames.tres")
 const RIVAL=preload("res://assets/sprites/rival/frames.tres")
+const SOCKETS=preload("res://assets/sprites/armory/sockets.png")
+const ANCHORS=preload("res://assets/sprites/armory/sockets.tres")
 const FORMS=[&"rise",&"return",&"drive",&"moon",&"thrust",&"release",&"execute"]
 const FACES=["_front","_side","_back","_side"]
 const CONTACT=[1,1,1,2,1,1,2]
@@ -25,9 +27,51 @@ var look=-1
 var samples=0
 var _marks:Dictionary
 var _track:PackedInt32Array
+var equipment=-1
+var _anchors:PackedByteArray
+static var _mounted:SpriteFrames
+
+# Sky cels are carried by the equipment deltas at empty atlas addresses.
+# Only the private in-memory frame library knows these extra animations.
+func _with_sky()->SpriteFrames:
+	if _mounted:return _mounted
+	_mounted=HERO.duplicate()
+	var marks=HERO.get_meta("marks").duplicate()
+	var base=HERO.get_frame_texture(&"idle_front",0).atlas
+	for row in ANCHORS.get_meta("sky"):
+		var id=StringName(row[0])
+		marks[id]=PackedInt32Array(row[2])
+		_mounted.add_animation(id)
+		for i in range(0,row[1].size(),2):
+			var cel=AtlasTexture.new()
+			cel.atlas=base
+			cel.region=Rect2(row[1][i]*128,row[1][i+1]*128,128,128)
+			_mounted.add_frame(id,cel)
+	_mounted.set_meta("marks",marks)
+	return _mounted
+
+func bind_sword(mat:ShaderMaterial):
+	mat.set_shader_parameter("equipment",equipment)
+	if equipment>=0:mat.set_shader_parameter("sockets",SOCKETS)
+
+func equip(index:int):
+	equipment=index
+	_anchors=ANCHORS.get_meta("points")
+	bind_sword(material_override)
+	_weapon_marks()
+
+func _weapon_marks():
+	if equipment<0:return
+	# The same atlas slot drives cuffs, fingers, point glints and the
+	# cutting line. Mirroring is applied once, in steel_point.
+	var slot=int(cell.y)*grid.x+int(cell.x)
+	var i=6*(slot*3+equipment)
+	grip=Vector2(_anchors[i]-128,_anchors[i+1]-128)
+	tip=Vector2(_anchors[i+2]-128,_anchors[i+3]-128)
+	fingers=Vector2(_anchors[i+4]-128,_anchors[i+5]-128)
 
 func configure(rival:bool):
-	sprite_frames=RIVAL if rival else HERO
+	sprite_frames=RIVAL if rival else _with_sky()
 	pivot=sprite_frames.get_meta("sole")
 	atlas=sprite_frames.get_frame_texture(&"idle_front",0).atlas
 	grid=Vector2i(atlas.get_size())/(pivot.x*2)
@@ -57,10 +101,14 @@ func _select(key:StringName,which:int,face:int):
 	feet[0]=_mark(j+6)
 	feet[1]=_mark(j+8)
 	hip=_mark(j+10)
+	_weapon_marks()
 	samples+=1
 
 func steel_point(at_tip:bool,reference:Node3D=null)->Vector3:
 	var p=tip if at_tip else grip
+	return socket_point(p,reference)
+
+func socket_point(p:Vector2,reference:Node3D=null)->Vector3:
 	var xf=reference.global_transform if reference else global_transform
 	# Marks refer to pixel centres. The sole is a cell boundary.
 	return xf*(Vector3((p.x+.5)*(-1. if flip_h else 1.),1.5-p.y-(pivot.y-pivot.x),0.)*pixel_size)
@@ -101,10 +149,27 @@ func _release(since:float,face:int,beats,count:int):
 		_select(&"rise",mini(7,4+floori((since-.082)/.062)),face)
 	elif count==2 and since>=beats[1]+.082:
 		_select(&"return",mini(7,4+floori((since-beats[1]-.082)/.051)),face)
+	elif count>1 and since<beats[1] and since>.079:_select(&"rise",2,face)
 	elif count==1 or since<beats[1]:_select(&"release",1,face)
+	elif count==3 and since<beats[2] and since>beats[1]+.105:
+		_select(&"moon",1 if since<beats[2]-.081 else 0,face)
 	elif count==2 or since<beats[2]:_select(&"release",2,face)
-	elif since<.227:_select(&"release",3,face)
-	else:_select(&"settle",int(since>=.287),face)
+	elif since<beats[2]+.084:_select(&"release",3,face)
+	else:_select(&"settle",int(since>=beats[2]+.144),face)
+
+func _cleave(t:float,face:int,count:int,beats):
+	var u=t+.000001
+	if u<0.:
+		_select(&"cleave",int(u>=-.047),face)
+	elif count==1 or u<beats[1]:
+		if count==1 and u>=.134:_select(&"rise",mini(7,4+floori((u-.134)/.052)),face)
+		else:_select(&"cleave",2+int(u>=.073),face)
+	elif count==2 or u<beats[2]:
+		if count==2 and u>beats[1]+.105:_select(&"return",mini(7,4+floori((u-beats[1]-.105)/.046)),face)
+		else:
+			var turn=(u-beats[1])/(beats[2]-beats[1])
+			_select(&"cleave",4+mini(5,floori(turn*6.)),face)
+	else:_select(&"cleave",10+mini(2,floori((u-beats[2])/.064)),face)
 
 func hero_pose(c):
 	var t:float=c.elapsed
@@ -116,16 +181,31 @@ func hero_pose(c):
 	if c.duel and c.foe_move=="win":
 		_kneel(c.foe_time,face)
 		return
+	if c.flight.coda and c.flight.after<.37:
+		_select(&"divide",mini(11,floori((c.flight.BEAT.fall[0]+c.flight.after)*11.)),c._dir_index(c.facing))
+		return
 	# On immediate actions an aim change must precede the contact drawing.
 	if c.state!="idle":face=c._dir_index(c.facing)
 	match c.state:
+		"flight":
+			match c.flight.move:
+				"pass":_select(&"vault",mini(4,floori(t*14.)),face)
+				"gather":_select(&"seal",mini(7,floori(t*9.2)),face)
+				"dive","plunge":_select(&"dive",mini(4,floori(t*15.)),face)
+				"cross","sweep":_select(&"cross",mini(4,floori(t*18.)),face)
+				"lift","reverse":_select(&"lift",mini(5,floori(t*14.)),face)
+				"fall":_select(&"divide",mini(11,floori(t*11.)),face)
 		"swing","art":_select(FORMS[c.swing],mini(i,7),face)
 		"thrust":_select(&"thrust",mini(i,3),face)
-		"wave":_release(t-c.HIT[5],face,c.waves.BEATS,int(c.charge_echo))
+		"wave":
+			if c.swords:_cleave(t-c.HIT[5],face,c.charge_echo,c.release_beats())
+			else:_release(t-c.HIT[5],face,c.waves.BEATS,c.charge_echo)
 		"execute":
 			var hit=t-c.HIT[6]
 			_select(&"execute",mini(i,1) if hit<0. else mini(7,2+floori(hit/.081)),face)
-		"prime":_select(&"draw",mini(1,i),face)
+		"prime":
+			if c.flight.hover:_select(&"ride",floori(c.cycle*9.)%4,face)
+			else:_select(&"draw",mini(1,i),face)
 		"charge":
 			var q=c._charge_value()
 			if c.charge_limit==1 and c.charge==1:
@@ -144,7 +224,8 @@ func hero_pose(c):
 		"sheathe":_select(&"sheathe",mini(2,i),face)
 		_:
 			var spiral=c.VORTEX_TIME-c.vortex
-			if spiral<.5 and not c.gait.traveling:_select(&"taiji",mini(5,floori(spiral*12.)),face)
+			if c.flight.hover:_select(&"ride",floori(c.cycle*9.)%4,c._dir_index(c.facing))
+			elif spiral<.5 and not c.gait.traveling:_select(&"taiji",mini(5,floori(spiral*12.)),face)
 			else:_travel(c.gait,c.armed,c.cycle)
 
 func rival_pose(c):

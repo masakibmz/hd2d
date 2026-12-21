@@ -5,6 +5,7 @@ global uniform float wetness;
 global uniform float night;
 global uniform float sunset;
 uniform sampler2D mirror : source_color,filter_linear, repeat_disable;
+uniform bool simple_sky=false;
 uniform sampler2D rustle : filter_linear_mipmap,repeat_enable;
 uniform vec4 lights[16];
 uniform vec4 rings[8];
@@ -137,7 +138,14 @@ void fragment() {
     }
     pulse+=rain*.006;
     vec2 uv=clamp(SCREEN_UV+pulse,vec2(.002),vec2(.998));
-    vec3 reflection=texture(mirror,vec2(uv.x,1.-uv.y)).rgb;
+    vec3 reflection;
+    if(simple_sky){
+        // Use the sky and wave colours in place of a second render of the town.
+        vec3 sky=mix(vec3(.24,.36,.42),vec3(.52,.29,.14),sunset);
+        reflection=mix(sky,vec3(.028,.045,.083),night)*(.72+.36*wave.g+.2*swell.r);
+    }else{
+        reflection=texture(mirror,vec2(uv.x,1.-uv.y)).rgb;
+    }
     // The sheltered shallows lean towards celadon. Midstream blue-green
     // grows deeper as the reflected sky is broken by the wind.
     float detail=clamp(.46+.36*(glow.r-.5)+.20*(swell.z-.5)+.24*(wave.r-.5),0.,1.);

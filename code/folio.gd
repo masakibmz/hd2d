@@ -1,48 +1,35 @@
 extends "res://code/lacquer.gd"
 
 const RIVER=preload("res://assets/ui/river_wash.png")
-const TOMATO=Color("9a3825")
 const PINE=Color("203433")
-func _sword_art(x,y,s,k):
-	draw_set_transform(Vector2(x,y),-.59,Vector2.ONE*s)
-	var dark=_alpha(BROWN,k)
-	var steel=_alpha(Color("aac3bc"),k)
-	var brass=_alpha(Color("c98b45"),k)
-	var ink=_alpha(Color("294140"),k)
-	var light=_alpha(PAPER,k)
-	var red=_alpha(CINNABAR,k)
-	# A fitted rosewood scabbard and a double-bevelled blade.
-	_line(-69,14,91,18,dark,17)
-	_line(-69,13,91,17,ink,13)
-	_line(-68,9,89,13,_alpha(Color("657f72"),k),1.7)
-	for i in [-68,-62,-31,76,83,89]:
-		var v=14.+(i+69)*.025
-		_line(i,v-7.,i,v+6.,brass,2.9)
-	var v=PackedVector2Array([Vector2(-57,-4),Vector2(87,-4),Vector2(112,-13),Vector2(87,-20),Vector2(-57,-20)])
-	draw_colored_polygon(v,dark)
-	v=PackedVector2Array([Vector2(-56,-6),Vector2(86,-6),Vector2(106,-13),Vector2(86,-18),Vector2(-56,-18)])
-	draw_colored_polygon(v,steel)
-	draw_colored_polygon(PackedVector2Array([Vector2(-56,-17),Vector2(86,-17),Vector2(106,-13),Vector2(-56,-12)]),light)
-	_line(-53,-12,101,-13,ink,1.24)
-	_line(-58,-12,-105,-12,dark,15.3)
-	_line(-58,-12,-104,-12,red,11.)
-	for i in range(6):
-		_line(-63-6*i,-18,-68-6*i,-6,brass,2.)
-		_line(-68-6*i,-18,-63-6*i,-6,dark,1.65)
-	for j in [-55,-105]:
-		var w=19. if j==-55 else 9.3
-		_line(j,-12-w,j,-12+w,dark,9.)
-		_line(j,-12-w+1,j,-12+w-1,brass,6.5)
-		_line(j-2,-12-w+3,j-2,-12+w-3,light,1.)
-		draw_circle(Vector2(j,-12),5.,dark)
-		draw_circle(Vector2(j,-12),3.,brass)
-	for j in 3:
-		var pts=PackedVector2Array()
-		for i in 15:
-			var a=i/14.
-			pts.append(Vector2(-106-14.*sin(a*5.+j*.29)+6.*a,-13.+a*(42.+j*6.)))
-		draw_polyline(pts,red if j<2 else _alpha(TOMATO,k*.63),3.1,true)
+const ARMORY=preload("res://assets/ui/armory.png")
+
+func _sword_art(x,y,k,i):
+	# The three single-item paintings retain their different lengths.
+	var width=[681.,789.,584.][i]
+	var bounds=Rect2(-width*.5,-width*.09375,width,width*.1875)
+	var source=Rect2(0,384*i,2048,384)
+	draw_set_transform(Vector2(x,y),[-.36,-.338,-.398][i],Vector2.ONE)
+	draw_texture_rect_region(ARMORY,bounds,source,Color(1.,1.,1.,k))
 	draw_set_transform(Vector2.ZERO)
+
+func _armory(k,o):
+	var current=blade_index()
+	var blade=heads.blades[current]
+	var tints=[Color("33665d"),Color("86552d"),Color("982e22")]
+	var hue=tints[current]
+	_tracked(blade.kind,1320.,133.+o,22,_alpha(hue,k),7.,SONG,true,0.)
+	_sword_art(1320.,298.+o,k,current)
+	for i in heads.blades.size():
+		var c=blade_rect(i).get_center()+Vector2(0,o)
+		var active=current==i
+		if active:
+			_wash_strip(DRY,Rect2(c.x-90.,c.y-25.,187.,54.),_alpha(tints[i],.96*k))
+		var text=IVORY if active else tints[i] if blade_rect(i).has_point(mouse_pos) else PINE
+		_tracked(heads.blades[i].name,c.x,c.y-1.,29,_alpha(text,k),5.,SONG,true,0.)
+		if active:_cursor(c+Vector2(-53.,0.),k,3.)
+	_tracked(blade.art,1320.,574.+o,26,_alpha(hue,k),5.,SONG,true,0.)
+	_txt(blade.note,1320.,625.+o,22,_alpha(BROWN,k),SONG,true,0.)
 
 func _token(x,y,s,k):
 	draw_set_transform(Vector2(x,y),.142,Vector2.ONE*s)
@@ -88,12 +75,27 @@ func _tea_art(p,s,k):
 	for j in 5:draw_circle(Vector2(22,-13)+Vector2.from_angle(j*TAU/5.)*6.,5.,_alpha(PAPER,k))
 	draw_set_transform(Vector2.ZERO)
 
+func _rubbing_art(point,unit,k):
+	draw_set_transform(point,-.135,Vector2.ONE*unit)
+	_cut(Rect2(-55,-91,120,196),5.,_alpha(SOOT,.48*k))
+	_cut(Rect2(-60,-96,120,192),5.,_alpha(Color("d8c699"),k))
+	_wash_strip(DRY,Rect2(-54,-88,108,175),_alpha(PINE,.95*k))
+	for i in 2:
+		_txt("四岳"[i],6.,-52.+i*44.,43,_alpha(PAPER,k),BRUSH,true)
+	for i in 3:
+		var a=Vector2(-32.+i*17.,54.+i*4.)
+		_leaf(a,a+Vector2(32.,-29.-i*5.),2.6,_alpha(IVORY,k*(1.-.18*i)))
+	_line(-56.,16.,-8.,9.,_alpha(PAPER,.6*k),1.3)
+	_line(-8.,9.,55.,14.,_alpha(PAPER,.6*k),1.3)
+	_wash(SEAL,Rect2(-47.,-72.,18.,18.),_alpha(CINNABAR,k))
+	draw_set_transform(Vector2.ZERO)
+
 func _treasure(kind,point,unit,k):
 	match kind:
+		"rubbing":_rubbing_art(point,unit,k)
 		"tea":_tea_art(point,unit,k)
 		"coin":_coin_art(point.x,point.y,k,unit*.94)
 		"bamboo":_token(point.x,point.y,unit*.92,k)
-		"blade":_sword_art(point.x,point.y,unit*.851,k)
 
 func _folio(view,k):
 	if k<.002:return
@@ -125,26 +127,32 @@ func _belongings(index,k,o):
 	var item=manuscript[clampi(index,0,manuscript.size()-1)]
 	var cy=360.+o
 	_mist(1320.,cy,811.,478.,_alpha(Color("fffff6"),.34*k))
-	_treasure(item.kind,Vector2(1320.,cy-47.),2.05 if item.kind=="blade" else 1.65,k)
-	_tracked(item.name,1320.,530.+o,34,_alpha(PINE,k),5.,SONG,true,0.)
-	var rows=_rows(item.note,23,730.,1.)
-	for j in rows.size():
-		_tracked(rows[j],1320.,598.+o+j*39.,23,_alpha(BROWN,k),1.,SONG,true,0.)
-	if manuscript.size()>1:
-		for i in manuscript.size():
-			var c=item_rect(i).get_center()
-			if i==index:_cursor(Vector2(c.x-110.,c.y),k,4.)
-			_tracked(manuscript[i].name,c.x-88.,c.y+o,25,_alpha(CINNABAR if i==index else PINE,k),2.,SONG,false,0.)
-		_txt(prefs.text("{left} / {right}    选物"),652.,742.,20,_alpha(PINE,.76*k),SONG,false,0.)
+	if item.kind=="blade":_armory(k,o)
 	else:
-		_tracked("随身兵器",673.,307.+o,22,_alpha(CINNABAR,k),4.,SONG,false,0.)
-		_tracked("初入槐渡，只携一剑。",673.,363.+o,25,_alpha(PINE,k),1.,SONG,false,0.)
+		_treasure(item.kind,Vector2(1320.,cy-47.),1.65,k)
+		_tracked(item.name,1320.,530.+o,34,_alpha(PINE,k),5.,SONG,true,0.)
+		var rows=_rows(item.note,23,730.,1.)
+		for j in rows.size():
+			_tracked(rows[j],1320.,598.+o+j*39.,23,_alpha(BROWN,k),1.,SONG,true,0.)
+	for i in manuscript.size():
+		var c=item_rect(i).get_center()
+		if i==index:_cursor(Vector2(c.x-110.,c.y),k,4.)
+		_tracked(manuscript[i].name,c.x-88.,c.y+o,25,_alpha(CINNABAR if i==index else PINE,k),2.,SONG,false,0.)
+	if manuscript.size()>1:
+		_txt(prefs.text("{left} / {right}    选物"),652.,742.,20,_alpha(PINE,.76*k),SONG,false,0.)
+	_txt("1   名剑      [  /  ]   换剑",1265.,742.,20,_alpha(PINE,.85*k),SONG,true,0.)
 
 func _techniques(k,o):
-	for i in heads.moves.size():
-		var row=heads.moves[i]
-		var y=122.+i*73.+o
-		_tracked(row[0],650.,y,28,_alpha(PINE,k),3.,SONG,false,0.)
+	var learned=progress.three_swords
+	var moves=heads.moves.duplicate()
+	if learned:
+		moves.append(heads.returning)
+		moves.append_array(heads.flight)
+	for i in moves.size():
+		var row=moves[i]
+		var y=(94.+i*45.5 if learned else 122.+i*73.)+o
+		var brush=CINNABAR if i>heads.moves.size() else PINE
+		_tracked(row[0],650.,y,25 if learned else 28,_alpha(brush,k),3.,SONG,false,0.)
 		var pair=row[1].size()==2
 		var left=prefs.label(row[1][0])
 		var right=prefs.label(row[1][1]) if pair else ""
@@ -156,13 +164,28 @@ func _techniques(k,o):
 			_txt("或",middle,y,17,_alpha(BROWN,k*.73),SONG,true,0.)
 			_keycap(right,middle+22.+_cap_width(right,h)*.5,y,k,false,h)
 		var note=prefs.text(row[2])
-		var px=23
+		var px=21 if learned else 23
 		while px>18 and _length(note,SONG,px,.6)>770.:px-=1
 		_tracked(note,1052.,y,px,_alpha(BROWN,k),.6,SONG,false,0.)
 	_tracked("真气盾",652.,701.+o,22,_alpha(CINNABAR,k),3.,SONG,false,0.)
 	_txt("护身三秒，可抵二十四点伤害。盾内起手，盾散后仍能蓄完这一剑。",773.,701.+o,20,_alpha(PINE,k*.86),SONG,false,0.)
 
 func _journal(k,o):
+	if road_open():
+		_tracked(book.meta.chapter,660.,132.+o,26,_alpha(CINNABAR,k),3.,SONG,false,0.)
+		_tracked("与沈霜试剑，得槐渡竹牌。守拙道人赠四岳残拓。",660.,193.+o,22,_alpha(BROWN,k),1.,SONG,false,0.)
+		_txt(book.ui.duel_ranks.get(progress.rank,""),1440.,193.+o,23,_alpha(CINNABAR,k),SONG)
+		_tracked(book.mountain.chapter,660.,266.+o,26,_alpha(CINNABAR,k),3.,SONG,false,0.)
+		var stage=mountain_step()
+		for i in stage+1:
+			var y=340.+i*95.+o
+			var rec=book.mountain.steps[i]
+			if stage==i:_cursor(Vector2(636.,y),k,4.5)
+			_tracked(rec.title,660.,y,27,_alpha(PINE,k),2.,SONG,false,0.)
+			var line=rec.detail if i==stage else ["出试剑坪，松间有亭。","合残拓，悟得三剑去来之法。","听潮坪上，回锋问过闻砚。"][i]
+			_txt(line,660.,y+41.,22,_alpha(BROWN,k*.86),SONG)
+		_txt(book.ui.duel_ranks.get(progress.cliff_rank,""),1440.,530.+o,23,_alpha(CINNABAR,k),SONG)
+		return
 	var at=IDS.find(progress.quest)
 	_tracked(book.meta.chapter,660.,148.+o,26,_alpha(CINNABAR,k),3.,SONG,false,0.)
 	for i in range(at+1):

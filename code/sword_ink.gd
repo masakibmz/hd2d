@@ -1,309 +1,361 @@
 extends "res://code/combat_fx.gd"
-## Fine, ballistic accents for the player. Geometry goes to the existing
-## ink and spark batches so a leaf or an ink drop never creates a node.
-const COLD=Color("ebfaff")
-const GILT=Color("ffcc68")
-const COAL=Color("100f15")
-const BAMBOO=[Color("174c32"),Color("34853e"),Color("72aa39"),Color("0d352d")]
-var flower_origin=Vector3.ZERO
-var flower_time=1.
-var flower_sign=1.
+## Pigments are in sRGB for the two existing ImmediateMesh batches. The
+## airborne flecks and pieces of shale use the same 248-entry ballistic pool.
+const PALE=[Color("d9f0e9"),Color("ffe1a1"),Color("fff1e2"),Color("dcecf5")]
+const SILK=[Color("8dcec1"),Color("cf9650"),Color("be4232"),Color("8fbaca")]
+const DARK=[Color("213e40"),Color("563925"),Color("6b201e"),Color("324359")]
+const COAL=Color("1d2525")
+var style=0
+var flowers=[]
+var faults=[]
+var warning=false
+var warning_at=Vector3.ZERO
+var warning_tip=Vector3.ZERO
 
 func _warm_sword(at):
 	ward(at,.8,2.8,.71)
 	gather(at+Y*.62,at+Y*1.13+X*.57,3.,1.,at)
-	for j in 3:
-		flourish(at,Vector2.RIGHT,j,.21,1.)
-		wake_ink(at,Vector2.RIGHT,j)
+	for j in 3:wake_ink(at,Vector2.RIGHT,j)
 	for j in 4:sword_accent(at,Vector2.RIGHT,j)
 	blossom(at+Y*.72,Vector2.RIGHT)
 
-# Three broken, pressure-tapered strokes. The sea-green spine sits
-# behind the body, the fine gold thread turns across the lip. The
-# centre stays empty so the grip and the three glints remain legible.
-func ward(foot:Vector3,strength:float,remaining:float,flash:float):
-	var fade=smoothstep(0.,.27,remaining)
-	var ink=_c(Color("164951"),fade*(.46+.22*flash))
-	var jade=_c(SEA.lerp(COLD,flash),fade*(.52+.21*strength+.23*flash))
-	var gold=_c(GILT,fade*(.53+.34*flash))
-	var center=foot+UP*.724+VIEW*.112
-	var radius=.816+.027*sin(clock*4.9)+flash*.082
-	var phase=-clock*.69+.26
-	for i in 3:
-		var a=phase+i*TAU/3.
-		var prev=X.rotated(VIEW,a)
-		var width=Vector3.ZERO
-		var tip=center+prev*radius
-		var curl=i==1
-		for j in 14:
-			var u=(j+1.)/14.
-			var axis=X.rotated(VIEW,a+u*(1.41+.41*strength))
-			var next=axis*(radius+.031*sin(PI*u))
-			var w=axis*(.039+.018*flash)*sin(PI*u)*(.52+u)
-			var to=center+next
-			_quad(0,tip-width,tip+width,to+w,to-w,ink)
-			_quad(1,tip-width*.23,tip+width*.42,to+w*.42,to-w*.23,jade)
-			if j>4:
-				var d=.071 if curl else -.058
-				_line(1,tip+prev*d,to+axis*d,.011,gold)
-			prev=axis
-			width=w
-			tip=to
-		_diamond(1,tip,prev*.024,VIEW.cross(prev)*.063,gold)
-		_halo(tip,.18,SEA,fade*(.34+.35*flash))
-
 func wipe():
 	super.wipe()
-	flower_time=1.
+	flowers.clear()
+	faults.clear()
+	warning=false
 
 func begin(dt):
+	var actor=get_parent()
+	warning=actor.duel and actor.foe_move=="tell"
+	if warning:
+		warning_at=actor._eye(actor.enemy_pos,.98)
+		warning_tip=actor.enemy.steel_point(true)
 	super.begin(dt)
-	if flower_time<.33:
-		flower_time+=dt
-		if flower_time<.33:_flower()
+	for i in range(flowers.size()-1,-1,-1):
+		var f=flowers[i]
+		f.t+=dt
+		if f.t>=f.life:flowers.remove_at(i)
+		else:_flower(f)
+	for i in range(faults.size()-1,-1,-1):
+		var mark=faults[i]
+		mark.t+=dt
+		if mark.t>=mark.life:faults.remove_at(i)
+		else:_fault(mark)
 
-func _leaf_blade(p:Vector3,theta:float,roll:float,r:float,paint:int,alpha:float):
-	var axis=X.rotated(VIEW,theta)
-	var side=VIEW.cross(axis)
-	var length=axis*r*(.85+.15*cos(roll))
-	var width=side*r*(.057+.149*absf(sin(roll)))
-	var arch=side*r*.34*sin(roll+.65)
-	var a=p-length
-	var b=p+length
-	var tone=BAMBOO[paint%4]
-	var upper=_c(tone.darkened(.29),alpha)
-	var lower=_c(tone.lightened(.074),alpha)
-	var vein=_c(Color("c7d877"),alpha*.72)
-	var prev=a
-	var edge=Vector3.ZERO
-	# Curved ribs, a short stem, and a twisting fold. A turning leaf
-	# narrows to its vein instead of flipping a flat triangle.
-	for j in 5:
-		var f=(j+1.)*.2
-		var mid=a.lerp(b,f)+arch*(4.*f*(1.-f))
-		var w=width*sin(f*PI)*(1.23-.69*f)
-		_quad(0,prev,prev+edge,mid+w,mid,upper)
-		_quad(0,prev,mid,mid-w*.86,prev-edge*.86,lower)
-		_quad(0,prev-edge*.029,prev+edge*.068,mid+w*.068,mid-w*.029,vein)
-		prev=mid
-		edge=w
-	_tri(0,a,a+width*.21,a-length*.28-arch*.47,_c(COAL,alpha))
+func _clear(p:Vector3)->float:
+	if not warning:return 1.
+	var body=p-warning_at
+	var tip=p-warning_tip
+	var d=minf(Vector2(body.x,body.dot(UP)*.73).length(),Vector2(tip.x,tip.dot(UP)).length())
+	return .19+.81*smoothstep(.16,.88,d)
 
-func _ink_bead(p:Vector3,axis:Vector3,r:float,a:float):
-	var h=axis*r
-	var v=VIEW.cross(h)*.7
-	var tone=_c(COAL,a)
-	_quad(0,p-h*1.39,p-h*.42+v*.72,p+h*.37+v,p+h*.83+v*.44,tone)
-	_quad(0,p-h*1.39,p+h*.83+v*.44,p+h,p+h*.71-v*.72,tone)
-	_quad(0,p-h*1.39,p+h*.71-v*.72,p+h*.14-v,p-h*.57-v*.53,tone)
+func _shine(p:Vector3,direction:Vector3,size:float,strength:float,tone:Color):
+	if size<.013 or strength<.013:return
+	var axis=(direction-VIEW*direction.dot(VIEW)).normalized()
+	if axis.is_zero_approx():axis=UP
+	var cross_arm=VIEW.cross(axis)
+	var a=_clear(p)*strength
+	_diamond(1,p,axis*size,cross_arm*(size*.079),_c(tone,.93*a))
+	_diamond(1,p,axis*(size*.019+.004),cross_arm*size*.47,_c(PALE[style],a))
+	_diamond(1,p,axis*(size*.43),cross_arm*size*.043,_c(Color("fff9e6"),a))
+	_halo(p,size*.47,tone,.216*a,axis,.24)
 
-func _fleck(p:Vector3,theta:float,s:float,hot:bool,a:float):
-	var arm=X.rotated(VIEW,theta)
-	var cross_arm=VIEW.cross(arm)
-	var c=CINNABAR if hot else LEAF_GOLD
-	_quad(1,p-arm*1.58*s,p+cross_arm*.32*s,p+arm*.63*s,p-cross_arm*.32*s,_c(c,a))
-	_tri(1,p-arm*.71*s,p+arm*.54*s+cross_arm*.097*s,p+arm*.32*s-cross_arm*.14*s,_c(SILVER,a))
-	_halo(p,s*2.3,c,.65*a,arm,.54)
+func needle(p:Vector3,axis:Vector3,phase:float,gain:float,palette:int,seed:int):
+	var fade=sin(PI*phase)*gain*_clear(p)
+	if fade<.039:return
+	var line=(axis-VIEW*axis.dot(VIEW)).normalized()
+	if line.is_zero_approx():line=UP
+	var s=.014+.027*(.5+.5*sin(seed*5.4))+.022*phase
+	var v=VIEW.cross(line)
+	var tone=PALE[palette] if seed%3 else SILK[palette]
+	_diamond(1,p,line*s,v*(.006+.005*phase),_c(tone,fade))
+	if seed%5==0:
+		_diamond(1,p,line*.006,v*s*.82,_c(PALE[palette],fade*.84))
+	elif seed%3==1:
+		_tri(0,p-line*s*1.21,p-line*s-v*.017,p+line*s*.23,_c(DARK[palette],.56*fade))
 
-func _glint(p:Vector3,r:float,tone:Color,alpha:float,turn:float):
+func _shards(p:Vector3,dir:Vector3,count:int,force:float):
+	for i in count:
+		var arm=X.rotated(VIEW,2.39*i+_rnd(-.217,.217))
+		var v=(arm*_rnd(1.41,4.38)+dir*_rnd(.29,2.39)+Y*_rnd(.23,1.63))*force
+		var point=p+v*_rnd(.009,.072)
+		var length=_rnd(.027,.081)*force
+		var k=_particle("shard",point,v,Vector2(length,_rnd(.006,.016)),Color.WHITE,_rnd(.195,.468)*sqrt(force),1.97)
+		_release(k)
+
+func _paint(k:Fleck):
+	if k.kind!="shard":
+		super._paint(k)
+		return
+	var u=k.t/k.life
+	var a=_clear(k.p)*(1.-smoothstep(.23,1.,u))
+	var dir=(k.v-VIEW*k.v.dot(VIEW)).normalized()
+	var v=VIEW.cross(dir)*k.size.y
+	var h=dir*k.size.x*(1.38-u)
+	var tone=PALE[style] if k.phase>4.29 else SILK[style]
+	_quad(1,k.p-h*1.26,k.p+v,k.p+h*.61,k.p-v,_c(tone,a))
+	_tri(1,k.p-h*.52,k.p+v*.66,k.p+h*.87,_c(PALE[style],a*.88))
+	if k.phase<1.61:_diamond(1,k.p,dir*.009,v*2.27,_c(PALE[style],a))
+
+# The shield remains an independent three-part sea-green status mark.
+func ward(foot:Vector3,strength:float,remaining:float,flash:float):
+	var fade=smoothstep(0.,.27,remaining)
+	var center=foot+UP*.724+VIEW*.113
+	var radius=.822+.022*sin(clock*4.91)+flash*.068
+	for i in 3:
+		var a=-clock*.69+.26+i*TAU/3.
+		var tip=center+X.rotated(VIEW,a)*radius
+		var width=Vector3.ZERO
+		for j in 15:
+			var u=(j+1.)/15.
+			var axis=X.rotated(VIEW,a+u*(1.41+.41*strength))
+			var to=center+axis*(radius+.031*sin(PI*u))
+			var w=axis*(.031+.014*flash)*sin(PI*u)*(.39+u)
+			var f=fade*_clear(to)
+			_quad(0,tip-width,tip+width,to+w,to-w,_c(Color("184440"),f*.51))
+			_quad(1,tip-width*.18,tip+width*.41,to+w*.41,to-w*.18,_c(PALE[0],f*(.36+.24*strength+.18*flash)))
+			if j>6:
+				var d=.062 if i==1 else -.048
+				_line(1,tip+(tip-center).normalized()*d,to+axis*d,.009,_c(PALE[1],.62*f))
+			width=w
+			tip=to
+		_shine(tip,tip-center,.091+.05*flash,.71*fade,PALE[0])
+
+# The two contracting arcs at each note sit at the very point of the
+# corresponding suspended blade. They do not replace the combat clock.
+func socket(site:Vector3,line:Vector3,k:float,i:int,lit:float,flash:float,t:float,opacity:float):
+	var tip=site+line*k*.766
+	var cross_arm=VIEW.cross(line)
 	for j in 4:
-		var axis=X.rotated(VIEW,j*PI*.5+turn)
-		var cross_arm=VIEW.cross(axis)
-		var w=cross_arm*(.031+.008*(j%2))*r
-		var spike=axis*r*(1. if j%2 else .71)
-		_tri(1,p-w,p+w,p+spike,_c(tone,alpha))
-		_tri(1,p-.41*w,p+.41*w,p+spike*1.23,_c(Color.WHITE,alpha))
-	_diamond(1,p,X*.078*r,UP*.078*r,_c(COLD,alpha))
-	_halo(p,.31*r,tone,.53*alpha)
-	_halo(p,.72*r,tone,.43*alpha,X.rotated(VIEW,turn),.041)
+		var u=fposmod(t*(.53+.22*lit)+.71*j+.234*i,1.)
+		var bend=(.061+.115*u)*(-1. if j%2 else 1.)
+		var q=site-line*(.12+.73*u)*k+cross_arm*bend*sin(t*3.+i*1.68+.79*j+u*3.)
+		needle(q,line,u,(.4+.48*lit)*opacity,style,i+j)
+	var flare=.041+.059*lit+.159*flash
+	_shine(tip,line,flare,opacity*(.46+.37*lit+.24*flash),PALE[style])
+	if flash>.021:pressure(tip,line,1.-flash,.63,true)
 
-func gather(hand:Vector3,tip:Vector3,level:float,flash:float,base:Vector3):
-	var hilt=hand.lerp(tip,.17)+VIEW*.067
-	var p=tip+VIEW*.067
+func pressure(p:Vector3,axis:Vector3,q:float,strength:float,inward=false):
+	var dir=(axis-VIEW*axis.dot(VIEW)).normalized()
+	var side=VIEW.cross(dir)
+	var part=1.-q if inward else q
+	var amount=(.071+(.394 if inward else .55)*(1.-pow(1.-part,2.)))*strength
+	var front=p+dir*((.029 if inward else .37)*q)
+	var fade=(1.-smoothstep(.15,1.,q))*_clear(p)
+	for i in 3:
+		var a0=i*TAU/3.+.48*q+.134*sin(i*4.123)
+		var prev=Vector3.ZERO
+		var edge=Vector3.ZERO
+		for j in 13:
+			var u=j/12.
+			var ang=a0+(1.64+.17*i)*u
+			var r=side*cos(ang)+(dir*.411+VIEW*.34)*sin(ang)
+			var pt=front+r*amount*(.87+.16*u+.048*sin(ang*3.))
+			var w=r*strength*sin(PI*u)*(.015+.016*fade)
+			if j>0:
+				_quad(0,prev-edge,prev+edge,pt+w,pt-w,_c(DARK[style],fade*.59))
+				_quad(1,prev+edge*.27,prev+edge*1.19,pt+w*1.19,pt+w*.27,_c(PALE[style],fade*.9))
+				if j>4 and not inward:
+					_line(1,front.lerp(prev,1.19),front.lerp(pt,1.19),.009,_c(SILK[style],fade*.78))
+				if j in [4,9]:needle(pt+r*.067,dir,.45,fade*.81,style,j)
+			edge=w
+			prev=pt
+
+func breach(p:Vector3,axis:Vector3,ordinal:int):
+	_shards(p,-axis,8 if ordinal==0 else 6,.73)
+	burst(p,"ink",5,-Vector2(axis.x,axis.z),.58)
+	_shine(p,axis,.48,.92,PALE[style])
+
+func aftercut(p:Vector3,axis:Vector3,ordinal:int,back:float,t:float):
+	# Two short opposing phantom cuts, on separate sides of the same
+	# swept sample. Only the real strand is registered with sword_waves.
+	var dir=(axis-VIEW*axis.dot(VIEW)).normalized()
+	if back>0.:dir=-dir
+	var wing=VIEW.cross(dir)
+	var weight=smoothstep(.043,.146,t)*(1.-smoothstep(.68,.88,back))
+	# A single scissor closes at the first blade. The later ones cut
+	# across it at different heights, never three identical printed Xs.
+	var reach=[2.84,2.27,2.56][ordinal]
+	var pulse=.47+.53*pow(sin(PI*clampf(t/.62,0.,1.)),2.)
+	for j in 2:
+		if ordinal>0 and j==ordinal%2:continue
+		var side=1. if j==0 else -1.
+		var last=Vector3.ZERO
+		var w=Vector3.ZERO
+		for i in 17:
+			var s=i/16.
+			var drift=.074*sin(4.3*s+ordinal+t*7.3)
+			var height=side*(.269-.717*s+drift)+.148*sin(s*3.3+.8*ordinal)
+			var at=p-dir*(.03+s*reach*(1.-j*.18))+wing*height
+			var width=wing*(.044-.021*s)*sin(PI*s)
+			if i:
+				var a=weight*_clear(at)*(.24+.76*sin(PI*s))
+				var torn=.6+.34*sin(i*1.67+t*23.+ordinal)
+				_quad(0,last-w*2.31,last+w*1.56,at+width*1.56,at-width*2.31,_c(DARK[2],.59*a))
+				_quad(1,last-w*.28,last+w*.47,at+width*.47,at-width*.28,_c(SILK[2],.81*a))
+				if i>2 and i<11:
+					_line(1,last+w*.16,at+width*.16,.009,_c(PALE[2],a*pulse*(.46+.53*torn)))
+				if torn>.45:_tri(1,last-w*1.71,last-w*2.13,at-width*1.43,_c(SILK[2],a*.74))
+			last=at
+			w=width
+
+func undercurrent(p:Vector3,axis:Vector3,ordinal:int,t:float):
+	# Broken echoes on the paving. Sample the actual tread so no streak
+	# can bridge a step. These have no additive light or shadow caster.
+	var wing=axis.cross(Y)
+	for i in 4:
+		var v=sin(i*3.84+t*10.+ordinal)
+		var point=p-axis*(.247+i*.414)+wing*.153*v
+		point.y=_floor(point)+.017
+		if absf(point.y-p.y)>.11:continue
+		var s=(.38+.132*v)*(1.-.126*i)
+		_puff(point,axis*s,wing*.169,_c(DARK[style],.18))
+		_puff(point+Y*.003,axis*s*.83,wing*.088,_c(SILK[style],.119))
+
+func reform(p:Vector3,axis:Vector3,q:float):
+	var point=p+axis*lerpf(-.3,.671,q)
+	_shine(point,axis,.25*sin(PI*q),.77,PALE[style])
+	for j in 3:
+		var side=VIEW.cross(axis)*(.26-.207*q)*(1. if j%2 else -1.)
+		needle(point+side-axis*(.163*j),axis,q,.74,style,j)
+
+func gather(hand:Vector3,tip:Vector3,level:float,flash:float,base:Vector3,fingers=null):
+	var hilt=hand.lerp(fingers,.61) if fingers!=null else hand.lerp(tip,.17)
+	hilt+=VIEW*.064
+	var p=tip+VIEW*.044
 	var line=p-hilt
 	var wing=VIEW.cross(line).normalized()
 	var pull=clampf(level/3.,0.,1.)
-	var second=smoothstep(1.72,2.03,level)
-	var third=level>=2.9999
-	var tint=COLD.lerp(GILT,second*.78)
-	_line(1,hilt,p,.014+.018*pull,_c(COLD,.63))
-	if second>0.:
-		_tri(0,hilt-wing*.065,hilt+wing*.062,p,_c(COAL,.52*second))
-		_tri(1,hilt-wing*.041,hilt-wing*.023,p+wing*.008,_c(tint,.94*second))
-		_halo(hilt.lerp(p,.56),line.length()*.73,tint,.38*second,line.normalized(),.108)
-		_draw_in(base,hilt,p,second)
-	for i in 3:
-		var u=fposmod(clock*(1.1+.6*pull)+i/3.,1.)
-		var q=hilt.lerp(p,u)+wing*sin(PI*u)*(.046 if i%2 else -.046)
-		_diamond(1,q,wing*.014,line*.086,_c(tint,sin(PI*u)))
-	if level>=1.:
-		for i in 7:
-			var u=fposmod((level-1.)*.97+i*.353+.033*sin(clock*3.+i),1.)
-			var a=clock*(2.3+.12*i)+i*2.4+u*1.5
-			var radius=(1.42-.78*u)*(.97-.15*second)
-			var q=_seg(base,a,radius,.055+sin(u*PI)*(.23+.17*second))
-			_leaf_blade(q,a+.64,clock*8.+i,.134+.029*(i%3),i,.88*sin(PI*u))
-			_tri(0,q,q+UP*.028,_seg(base,a-.56,radius+.15,.079),_c(COAL,sin(PI*u)*.43))
-	if flash>.001:
-		var size=.47 if level<2. else .56 if not third else .88
-		var tone=COLD if third or level<2. else GILT
-		_glint(p,size*pow(flash,.77),tone,minf(1.,flash*2.),.12 if not third else -.143)
-		if third:_collapse(p,flash)
-	elif third:
-		_glint(p,.17+.023*sin(clock*9.),COLD,.86,-.143)
-
-func _draw_in(base:Vector3,hilt:Vector3,tip:Vector3,alpha:float):
-	# Each changing segment curls up from the paving and drains toward a
-	# point on the current drawing's steel, even when the caster is moving.
-	for j in 5:
-		var a=.93+j*2.4+clock*1.07
-		var head=fposmod(clock*1.47+.44*j,1.)
-		var end=hilt.lerp(tip,.32+.59*fposmod(.68*j+.14,1.))
-		var start=_seg(base,a,1.08+.095*j,.04)
-		var elbow=_seg(base,a+1.08,.76+.12*j,.125)
-		var lift=_seg(base,a+1.67,.49,.27+.091*j)
+	var clear=_clear(tip)
+	_line(1,hilt,p,.012+.011*pull,_c(PALE[style],.68*clear))
+	for j in 3:
+		var u=fposmod(clock*(1.1+.6*pull)+j/3.,1.)
+		var q=hilt.lerp(p,u)+wing*sin(PI*u)*(.046 if j%2 else -.046)
+		_diamond(1,q,wing*.011,line*.079,_c(SILK[style],sin(PI*u)*clear))
+	if level<.41:return
+	var rise=smoothstep(.42,1.07,level)
+	for j in 4:
+		var a=1.19+j*2.4+clock*(.91 if style!=2 else 1.68)
+		var head=fposmod(clock*(1.17+pull*.42)+.44*j,1.)
+		var end=hilt.lerp(p,.11*fposmod(.68*j+.141,1.))
+		var start=_seg(base,a,.99+.131*j,.049)
+		var elbow=_seg(base,a+1.17,.76+.101*j,.133)
+		var lift=_seg(base,a+1.93,.61,.28+.089*j)
 		var prev=start
 		var edge=Vector3.ZERO
-		for k in 18:
-			var f=(k+1.)/18.
-			var r=1.-f
-			var pt=r*r*r*start+3.*r*r*f*elbow+3.*r*f*f*lift+f*f*f*end
-			var energy=(1.-smoothstep(.0,.35,absf(f-head)))*alpha
-			var w=VIEW.cross(pt-prev).normalized()*sin(f*PI)*(.005+.016*energy)
-			_quad(0,prev-edge,prev+edge,pt+w,pt-w,_c(COAL,alpha*.37+energy*.47))
-			_quad(1,prev+edge*.52,prev+edge*1.08,pt+w*1.08,pt+w*.52,_c(GILT if j%2 else COLD,.32*alpha+.61*energy))
-			if absf(f-head)<.026:_diamond(1,pt,w*.77,(pt-prev)*.38,_c(GILT,alpha))
+		for i in 16:
+			var f=(i+1.)/16.
+			var pt=start.bezier_interpolate(elbow,lift,end,f)
+			var energy=(1.-smoothstep(.0,.35,absf(f-head)))*rise
+			var w=VIEW.cross(pt-prev).normalized()*sin(f*PI)*(.006+.017*energy)
+			_quad(0,prev-edge,prev+edge,pt+w,pt-w,_c(DARK[style],rise*.37+energy*.31))
+			_quad(1,prev+edge*.22,prev+edge,pt+w,pt+w*.22,_c(SILK[style] if j%2 else PALE[style],(.22*rise+.69*energy)*clear))
+			if absf(f-head)<.032:needle(pt,pt-prev,head,rise,style,j)
 			prev=pt
 			edge=w
-
-func _collapse(p:Vector3,energy:float):
-	var r=.54*pow(energy,1.42)
-	for j in 3:
-		var a=TAU*j/3.+.54-energy*.63
-		var prev=p+X.rotated(VIEW,a)*r
-		for k in 12:
-			var t=(k+1.)/12.
-			var axis=X.rotated(VIEW,a+t*1.68)
-			var q=p+axis*r*(1.-t*.16)
-			var w=axis*(.032+.019*sin(j*1.31))*sin(t*PI)*energy
-			_tri(0,prev-w,prev+w,q+(q-prev)*1.29,_c(COAL,.46*energy))
-			_line(1,prev-w*.58,q-w*.58,.006,_c(COLD,.59*energy))
-			prev=q
-		_diamond(1,p+X.rotated(VIEW,a+.96)*r*1.08,X*.022*energy,UP*.013*energy,_c(COLD,energy))
-
-func _across(axis:Vector2):
-	return Vector3(-axis.y,0.,axis.x)*(-1. if axis.x<0. else 1.)
-
-func flourish(foot:Vector3,axis:Vector2,k:int,t:float,alpha:float):
-	var v=Vector3(axis.x,0.,axis.y)
-	var wing=_across(axis)
-	var spread=smoothstep(.0,.129,t)
-	if k==0:
-		for j in 7:
-			var u=fposmod(t*1.53+.382*j,1.)
-			var a=j*2.41+t*(4.57+j*.3)
-			var q=foot+v*(.79-1.67*u)*spread+Y*(.19+1.37*u+.18*sin(a))+wing*(.82*cos(a))
-			_leaf_blade(q,.39+j*.91+t*(5.2+j*.57),a*1.37,.146+.023*(j%4),j,alpha*minf(1.,sin(PI*u)*2.))
-	elif k==1:
-		for j in 21:
-			var u=fposmod(t*2.46+j*.618,1.)
-			var a=t*3.19+j*3.74
-			var q=foot+v*(.22-1.47*u+.24*sin(a))*spread+Y*(.12+1.57*u+.19*sin(2.41*a))+wing*(u*.69-.38+.51*cos(a))
-			var fade=alpha*minf(1.,1.7*sin(u*PI))
-			if j%4==1:_fleck(q,.45-.56*sin(a),.052+.02*(j%3),j%8==5,fade)
-			else:
-				var toward=X.rotated(VIEW,.68*sin(a))
-				_ink_bead(q,toward,.018+.012*(j%5),fade)
-				if j%3==0:_ink_bead(q-toward*.144,toward,.022,fade)
-	else:
-		for j in 12:
-			var u=fposmod(j*.491+t*1.86,1.)
-			var a=2.4*j-5.27*t
-			var q=foot-v*(u*2.52-.21)*spread+wing*.51*sin(a)+Y*(.088+.38*sin(PI*u)*absf(cos(a)))
-			var fade=alpha*minf(1.,2.33*sin(u*PI))*(.24+.76*spread)
-			if j%3==0:
-				q.y+=.11+.73*sin(PI*u)
-				_leaf_blade(q,a,a*1.3,.136+.035*(j%4),j,fade)
-			else:_fleck(q,a*.26,.057+.012*(j%4),j%2==0,fade)
+	var length=.042+.046*pull+flash*(.141+.084*pull)
+	_shine(p,line,length*.48,.69*rise,PALE[style])
+	_shine(hilt,line,length,.65*rise+.32*flash,PALE[style])
+	if flash>.01:pressure(hilt,line,1.-flash,.39,true)
 
 func wake_ink(foot:Vector3,axis:Vector2,k:int):
-	var v=Vector3(axis.x,0.,axis.y)
-	var wing=_across(axis)
-	var r=_rnd(-.44,.44)
-	match k:
-		0:
-			_leaf("bamboo",foot+wing*r+Y*.23,v*1.27+Y*1.49+wing*r*1.77,3.88,.0)
-		1:
-			burst(foot+Y*.83+wing*r,"ink",3,-axis,.77)
-			burst(foot+Y*.38,"ember",1,-axis,.54)
-		2:
-			burst(foot+wing*r,"dust",2,-axis,.88)
-			burst(foot+wing*r+Y*.109,"ember",3,-axis,.73)
-			_leaf("bamboo",foot+Y*.07+wing*r,v*1.17+Y*2.28-wing*r*1.86,6.3,0.)
-			var scuff=_particle("scuff",foot+wing*r*.53,Vector3.ZERO,Vector2(.92,.076),COAL,.57,0.)
-			scuff.angle=axis.angle()
-			scuff.rest=true
-			_release(scuff)
-
-func _paint(k:Fleck):
-	if k.kind!="scuff":
-		super._paint(k)
+	if k==2 and style==1:
+		quarry(foot,axis,.65)
 		return
-	var axis=Vector3(cos(k.angle),0.,sin(k.angle))
-	var wing=axis.cross(Y)
-	var a=.52*(1.-smoothstep(.14,1.,k.t/k.life))
-	for j in 4:
-		var p=k.p+wing*(.061*j-.121)+Y*.01
-		var v=axis*(.58+.23*sin(k.phase+j))
-		var width=wing*(.023 if j else .053)
-		_tri(0,p-v,p+width,p+v,_c(COAL,a))
-		_tri(0,p-v*.74,p-width*.72,p+v*.84,_c(COAL,.75*a))
+	var v=Vector3(axis.x,0.,axis.y)
+	var wing=v.cross(Y)
+	var at=foot-v*.31+wing*_rnd(-.69,.67)+Y*_rnd(.33,1.02)
+	_shards(at,-v,3,.57)
 
 func sword_accent(foot:Vector3,axis:Vector2,k:int):
 	var v=Vector3(axis.x,0.,axis.y)
-	var wing=_across(axis)
-	match k:
-		1:
-			burst(foot+v*1.42+Y*1.18,"ink",7,axis,.83)
-		2:
-			var toe=foot+v*1.46
-			burst(toe,"dust",6,axis,.72)
-			for sign0 in [-1.,1.]:
-				_leaf("bamboo",toe+wing*sign0*.13+Y*.108,v*1.39+Y*1.85+wing*sign0,5.*sign0,0.)
-			star(foot+v*2.08+Y*.58+VIEW*.23,.52,.142,COLD)
-		3:
-			for j in 3:
-				var q=foot+v*(.46+.54*j)+Y*(1.31-.17*j)+wing*(j-1.)*.52
-				burst(q,"ember",4,axis,.91)
+	var p=foot+v*[1.29,1.47,1.68,1.6,2.24][k]+Y*[1.17,.66,.44,.34,.683][k]
+	_shards(p,v,5 if k!=3 else 11,.77)
+	if k==3 and style==1:quarry(foot+v*1.29,axis,1.53)
+	if k in [2,4]:
+		burst(foot+v*1.36,"dust",3,axis,.54)
+		_shine(p,v,.253,.78,PALE[style])
+
+func quarry(foot:Vector3,axis:Vector2,scale0:float):
+	var p=foot
+	p.y=_floor(p)+.026
+	burst(p,"ore",ceili(6.*scale0),axis,scale0)
+	_shards(p+Y*.132,Vector3(axis.x,0.,axis.y),ceili(5.*scale0),.78*scale0)
+	var wave={"p":p,"a":axis.angle(),"r":scale0,"life":.261+.087*scale0,"t":0.}
+	faults.append(wave)
+	if painting:_fault(wave)
+
+func _fault(mark):
+	var q=mark.t/mark.life
+	var r=mark.r*(.1+1.16*(1.-pow(1.-q,2.91)))
+	var opacity=1.-smoothstep(.16,1.,q)
+	var extent=TAU if mark.r>.91 else PI*.83
+	var prev=Vector3.ZERO
+	var w=Vector3.ZERO
+	for j in 33:
+		var tilt=mark.a+extent*(j/32.-.5)
+		var arm=Vector3(cos(tilt),0.,sin(tilt))
+		var point=mark.p+arm*r*(1.+.067*sin(j*.96+mark.p.x))
+		point.y=_floor(point)+.021
+		var breadth=arm*(.068+.037*sin(j*.76))*mark.r
+		if j and absf(prev.y-point.y)<.08 and j%7!=0:
+			_quad(0,prev-w*1.4,prev+w,point+breadth,point-breadth*1.4,_c(DARK[1],.61*opacity))
+			var dust_show=smoothstep(.71,1.21,mark.r)
+			_quad(1,prev-w*.36,prev+w*.11,point+breadth*.11,point-breadth*.36,_c(SILK[1],(.43+.27*dust_show)*opacity))
+			if j%5==3:_tri(1,prev-w*.35,prev+w*.07,point+arm*.087,_c(PALE[1],.86*opacity))
+			if j%3==1:
+				var size=.29*mark.r*(.72+.49*q)
+				var dust=_c(Color("b29a7e"),.57*opacity)
+				_puff(point+Y*size*.43,X*size*1.23,UP*size*.79,dust)
+				_puff(point-arm*size*.48+Y*size*.45,X*size,UP*size*.46,_c(Color("e7bf84"),.32*opacity))
+				_tri(0,point-breadth,point+breadth,point+arm*size*1.43,_c(DARK[1],.78*opacity))
+		w=breadth
+		prev=point
+
+func contact(p:Vector3,axis:Vector2,power:float):
+	var line=Vector3(axis.x,0.,axis.y)
+	_shards(p+VIEW*.13,line,roundi(11.*power),power)
+	burst(p,"ink",4,axis,.643*power)
+	if style==1 and power>1.1:quarry(p,axis,.87)
+	var f={"p":p+VIEW*.26,"dir":line,"size":power,"life":.156,"t":0.}
+	flowers.append(f)
+	if painting:_flower(f)
 
 func blossom(p:Vector3,axis:Vector2):
-	flower_origin=p+VIEW*.37
-	flower_sign=-1. if axis.x<0. else 1.
-	flower_time=0.
-	_flower()
-	burst(p,"ember",8,axis,.81)
+	var line=Vector3(axis.x,0.,axis.y)
+	var f={"p":p+VIEW*.32,"dir":line,"size":1.39,"life":.279,"t":0.}
+	flowers.append(f)
+	if painting:_flower(f)
+	_shards(p+VIEW*.11,line,12,1.19)
+	if style==1:quarry(p,axis,1.41)
 
-func _flower():
-	var t=flower_time/.33
-	var weight=1.-smoothstep(.21,.98,t)
-	var r=.67+.47*(1.-pow(1.-t,3.))
-	var p=flower_origin
-	for j in 7:
-		var a=j*2.39+.24+sin(j*.78)*.137
-		var limb=X.rotated(VIEW,a*flower_sign)
-		var side=VIEW.cross(limb)
-		var size=(.32+.37*fposmod(.61*j+.37,1.))*r
-		var q=p+limb*(.09+t*.19)
-		var tip=q+limb*size+side*.09
-		var belly=q+limb*size*.57
-		var w=side*(.105+.057*sin(2.7*j+.49))*weight
-		var crown=tip+limb*.046
-		var ink=_c(COAL,.92*weight)
-		_quad(0,q,belly+w,tip+w*.47,crown,ink)
-		_quad(0,q,crown,tip-w*.51,belly-w*.65,ink)
-		_tri(0,q+side*.037,belly+w*1.52,tip+limb*.14,_c(COAL,.46*weight))
-		_tri(0,belly-w*.28,tip-w*.54,tip+limb*.11-w*.47,_c(COAL,.71*weight))
-		_tri(1,q,belly+side*.017,tip+limb*.23,_c(GILT,.85*weight))
-		_ink_bead(tip+limb*.13-side*.044,limb,.044,weight)
-		_fleck(tip+side*.14,a,.05,j%2==0,weight)
-	_glint(p,.51*weight,GILT,weight,.38)
+func _flower(f):
+	var q=f.t/f.life
+	var p=f.p
+	var a=(1.-smoothstep(.11,.98,q))*_clear(p)
+	var r=f.size*(.56+.46*(1.-pow(1.-q,3.)))
+	var along=(f.dir-VIEW*f.dir.dot(VIEW)).normalized()
+	var accent=PALE[style]
+	var size=1.27 if f.life>.2 else .77
+	# Irregular feathered spokes and, on the swift sword, two crossing nicks.
+	for j in 9:
+		var dir=along.rotated(VIEW,j*2.399+.27+.146*sin(j*1.91))
+		var v=VIEW.cross(dir)
+		var length=(.38+.21*sin(j*3.92))*size
+		if j==0:length*=1.66
+		var start=p+dir*q*r*.42
+		var end=start+dir*length*r+v*.034
+		var w=v*(.021+.012*cos(j*2.4))*r*(1.-q*.71)
+		_tri(0,start-w*1.82,start+w*2.36,end+w*1.51,_c(DARK[style],.87*a))
+		_tri(1,start-w,start+w,end,_c(SILK[style],a))
+		_tri(1,start-w*.17,start+w*.23,end+dir*.075,_c(accent,a))
+		needle(end+dir*.077,dir,.54,a,style,j)
+	if style==2:
+		for turn in [-.286,.353]:
+			var dir=along.rotated(VIEW,turn)
+			var cross_arm=VIEW.cross(dir)
+			_diamond(0,p,dir*1.51*r,cross_arm*.046*r,_c(DARK[2],.84*a))
+			_diamond(1,p,dir*1.33*r,cross_arm*.021*r,_c(SILK[2],.91*a))
+			_diamond(1,p,dir*.983*r,cross_arm*.009*r,_c(accent,a))
+	_shine(p,along.rotated(VIEW,.336),r*.408,a,accent)

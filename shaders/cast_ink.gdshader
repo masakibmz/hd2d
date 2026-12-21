@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
+#include "weapon_socket.gdshaderinc"
 
 
 global uniform float night;
@@ -11,11 +12,21 @@ uniform vec3 hit_hue : source_color = vec3(1.,.8,.53);
 uniform float flash = 0.0;
 uniform float cloth = 0.;
 uniform bool player=false;
+uniform bool rubbing_master=false;
 
 void fragment() {
-    vec4 cell=texture(sprites,UV);
+    vec4 cell=fitted(texture(sprites,UV),UV,textureSize(sprites,0));
     if(cell.a<.5) discard;
     vec3 paint=cell.rgb*tint;
+    if(rubbing_master){
+        // Celadon scarf and rice-paper overcoat. Preserve black contours,
+        // skin, sword and the independent late red/white/gold flash below.
+        float scarf=smoothstep(.034,.132,paint.r-2.4*paint.g);
+        float robe=smoothstep(.009,.051,paint.b-paint.r)*smoothstep(.016,.055,paint.b);
+        vec3 bleached=vec3(.78,.98,.92)*pow(max(paint.b,.001),.73);
+        paint=mix(paint,bleached,robe*.77);
+        paint=mix(paint,vec3(.088,.71,.594)*paint.r,scarf);
+    }
     // Reflectance falls off on pale paper and vermilion. Keep the darkest ink
     // legible in shadow without removing the lamp and sun colour on the cloth.
     float midday=(1.-night)*max(0.,1.-.52*sunset-.59*wetness);

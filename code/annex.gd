@@ -723,6 +723,7 @@ func _room_finish():
 	mesh.size=Vector2(2,2)
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://shaders/annex_sun.gdshader")
+	if library.lite:mat.set_shader_parameter("samples",12)
 	mat.set_shader_parameter("flecks",load("res://assets/tiles/variation.png"))
 	mat.render_priority=-15
 	mesh.material=mat
@@ -815,12 +816,19 @@ func _weathered_rail(p,h=.836,damaged=false):
 		blob(p+Y*(h+.042),V(.145,.053,.113),"granite","829364",7,4,.21)
 	for i in range(4):
 		blob(p+V(rnd(-.108,.113),.096,rnd(-.131,.108)),V(rnd(.036,.097),rnd(.014,.056),.059),"flat",choice(["647035","84984e","647543"]),6,3,.14)
-func _rail(a,b,n):
+func _rail(a,b,n,gate=false):
+	var fixed=bins
 	for j in range(n+1):
 		var t=float(j)/n
 		var p=a.lerp(b,t)
 		var broken=j%5==2
+		# Isolate the two centre spans, without changing the seed, posts
+		# or collision line used by the original practice court.
+		if gate and j==4:
+			land.dynamic.rail=finish(land.root,"NorthRail")
+			bins=fixed
 		_weathered_rail(p,.613 if broken else .768,broken)
+		if gate and j==2:bins={}
 		if j<n:
 			var q=a.lerp(b,float(j+1)/n)
 			beam(p+Y*.214,q+Y*.214,.121,"granite","b3b9a4",.163)
@@ -897,7 +905,7 @@ func _ridge_court():
 		var tint=choice(["73775a","556343","8c9d61","8d855c","c0ac6a","595f38"])
 		quad(a-axis,a-cross,a+axis,a+cross+Y*rnd(.007,.043),"flat",tint)
 	# Low north rail and side balustrades. Walkable edging is kept clear.
-	_rail(V(-5.295,.01,-6.33),V(5.31,.01,-6.33),6)
+	_rail(V(-5.295,.01,-6.33),V(5.31,.01,-6.33),6,true)
 	land.solid(0.,-6.245,10.937,.98)
 	for s in [-1,1]:
 		_rail(V(s*9.487,0,-3.03),V(s*9.487,0,3.643),4)

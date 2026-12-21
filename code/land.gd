@@ -9,7 +9,11 @@ const CANAL_R=12.66
 const NORTH=[[-1.98,2.64],[5.03,2.72]]
 const SOUTH=[[.25,3.05],[-11.42,2.44],[6.34,2.22],[15.12,2.74]]
 const HERO_RADIUS=.245
+# South edge, north edge, rise, number of treads, clear width.
+const CLIMBS=[[6.6,2.2,1.6,10,3.72],[-5.3,-8.5,1.25,8,3.48]]
 var map="town"
+var arena:bool:
+	get:return map in ["ridge","cliff"]
 var solids=[]
 var discs=[]
 var oriented=[]
@@ -46,6 +50,12 @@ func _init(id,node):
 		shelves(-28.,28.,3.70,6.60,[SOUTH[1],SOUTH[0],SOUTH[2],SOUTH[3]])
 	if id=="ridge":bounds=Rect2(-9.35,-6.24,18.7,13.6)
 	if id=="room":bounds=Rect2(-8.17,-5.54,16.34,11.03)
+	if id=="cliff":bounds=Rect2(-9.35,-6.35,18.7,12.9)
+	if id=="trail":
+		bounds=Rect2(-6.65,-10.25,13.3,20.25)
+		for c in CLIMBS:shelves(-7.,7.,c[1],c[0],[[0.,c[4]]])
+		shelves(-7.,7.,6.6,11.,[[0.,5.3]])
+		shelves(-7.,7.,-11.,-8.5,[[0.,4.65]])
 
 func shelves(x0,x1,z0,z1,openings):
 	# The side faces meet the landings in true convex corners. The circular
@@ -76,6 +86,10 @@ func npc(id,x,z,rad=.26,reach=1.61):
 func spot(x,z,off=0.):
 	return Vector3(x,floor_at(Vector2(x,z))+off,z)
 func on_steps(p:Vector2)->bool:
+	if map=="trail":
+		for c in CLIMBS:
+			if p.y<c[0] and p.y>c[1]:return true
+		return false
 	if map!="town":return false
 	if p.y< -8.:return p.x<CANAL_L and p.y> -11.55
 	if p.y>10.58:return p.y<13.22 and absf(p.x-.25)<1.63
@@ -89,6 +103,12 @@ func height_steps(f:float,start:float,end:float,total:float,count:int,half:float
 	var lip=(i+.5)*pitch
 	return total*(i+smoothstep(lip-half,lip+half,d))/count
 func floor_at(p,half=.055):
+	if map=="trail":
+		var level=0.
+		for c in CLIMBS:
+			if p.y>=c[0]:break
+			level+=height_steps(-p.y,-c[0],-c[1],c[2],c[3],half)
+		return level
 	if map!="town":return 0.
 	if p.x>=BRIDGE_L and p.x<=BRIDGE_R and absf(p.y)<1.48:
 		return sin(PI*(p.x-BRIDGE_L)/(BRIDGE_R-BRIDGE_L))*.73+.04
@@ -102,6 +122,8 @@ func floor_at(p,half=.055):
 		return BANK
 	return 0.
 func ground(p):
+	if map=="cliff":return "stone"
+	if map=="trail":return "stone" if absf(p.x)<=2. or p.x<0. or p.y< -5. or p.y>2. else "grass"
 	if map=="room":return "floor"
 	if map=="ridge":return "stone" if p.length()<7.9 or absf(p.x)<2. else "grass"
 	var x=p.x
@@ -119,9 +141,9 @@ func ground(p):
 	for segment in paths:
 		if segment.has_point(p):return "stone"
 	return "grass"
-func permitted(p,r=HERO_RADIUS,people=true):
-	var x=p.x
-	var z=p.y
+func permitted(p:Vector2,r:float=HERO_RADIUS,people:bool=true)->bool:
+	var x:float=p.x
+	var z:float=p.y
 	if map=="town":
 		if x< -15.3+r or x>21.3-r or z< -22.18+r:return false
 		if x>CANAL_L-r and x<CANAL_R+r and absf(z)>1.14-r:return false
@@ -133,18 +155,29 @@ func permitted(p,r=HERO_RADIUS,people=true):
 		if (absf(x)*.68+absf(z)>10.78-r) or (z>5.63 and absf(x)>2.06-r):return false
 	else:
 		if not bounds.grow(-r).has_point(p):return false
-	for box in solids:
-		var dx=maxf(maxf(box.position.x-x,x-box.end.x),0)
-		var dz=maxf(maxf(box.position.y-z,z-box.end.y),0)
-		if dx*dx+dz*dz<r*r:return false
+		if map=="cliff" and absf(x)+absf(z)>12.75-1.415*r:return false
+	var radius2=r*r
+	for box:Rect2 in solids:
+		var dx:float=maxf(maxf(box.position.x-x,x-box.end.x),0)
+		if dx>=r:continue
+		var dz:float=maxf(maxf(box.position.y-z,z-box.end.y),0)
+		if dx*dx+dz*dz<radius2:return false
 	for area in oriented:
-		var local=(area[0]*p).abs()-area[1]
-		if maxf(0.,local.x)**2+maxf(0.,local.y)**2<r*r:return false
-	for pole in discs:
-		if (pole.x-x)**2+(pole.y-z)**2<(pole.z+r)**2:return false
+		var local:Vector2=(area[0]*p).abs()-area[1]
+		var dx:float=maxf(0.,local.x)
+		var dz:float=maxf(0.,local.y)
+		if dx*dx+dz*dz<radius2:return false
+	for pole:Vector3 in discs:
+		var dx:float=pole.x-x
+		var dz:float=pole.y-z
+		var reach:float=pole.z+r
+		if dx*dx+dz*dz<reach*reach:return false
 	if people:
-		for pole in actor_colliders:
-			if (pole.x-x)**2+(pole.y-z)**2<(pole.z+r)**2:return false
+		for pole:Vector3 in actor_colliders:
+			var dx:float=pole.x-x
+			var dz:float=pole.y-z
+			var reach:float=pole.z+r
+			if dx*dx+dz*dz<reach*reach:return false
 	return true
 
 # Use the contact tangent at circular feet, corners and rotated shop fronts.

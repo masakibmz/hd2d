@@ -39,6 +39,9 @@ func roof(center,w,d,h,mat="tiley",wing=.4,hip=.68,trim="red",fine=true):
 		var rowdepth=(d*.5 if horizontal else w*.5-ridge)
 		var rows=(9 if grand else 7) if fine else 5
 		var resolution=(20 if horizontal else 12) if fine else 10
+		if library.lite:
+			rows=5 if fine else 3
+			resolution=12 if horizontal and fine else 8
 		var ll=sqrt(rowdepth*rowdepth+h*h)
 		var tm=(round(span/sc*9.)/9.)
 		var outward=[Z,X,-Z,-X][side0]
@@ -67,7 +70,7 @@ func roof(center,w,d,h,mat="tiley",wing=.4,hip=.68,trim="red",fine=true):
 				var tip=choice(["42514f","4e5e57","505f5e","5a6962"])
 				if mat=="tileb":tip="625248"
 				cone(p-outward*.08,p+outward*.039,.049,.061,"flat",tip,8)
-				if side0==0 or (grand and side0!=2):
+				if not library.lite and (side0==0 or (grand and side0!=2)):
 					var offset=p+outward*.036
 					cone(offset,offset+outward*.015,.044,.037,"flat",shade(tip,.827),8)
 					cone(offset+outward*.012,offset+outward*.022,.017,.011,"flat",shade(tip,1.364),6)
@@ -179,6 +182,7 @@ func _tile_pitch(w,d,h,ridge,wing,side0,n,rows,umax,vmax,mat,ink):
 # Sweep the ceramic section on a common frame. This avoids a ring of
 # differently facing flat caps at every change in the pitch of the roof.
 func _fired_roll(path,radii,tone,n,arc,flatten,phase):
+	if library.lite:n=mini(n,4)
 	# Fine mineral grain from the lime wash. Cancel its ochre tint and
 	# set the UV by course length so the grain never stretches at a corner.
 	var band=batch("lime")

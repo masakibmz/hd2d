@@ -75,7 +75,7 @@ func _draw_page():
 		_practice(state,k)
 	elif state.hp<99.9 and not detail:
 		var health=clampf(state.hp/100.,0.,1.)
-		_meter(54.,760.,229.,9.,health,health,IVORY,1.)
+		_meter(54.,760.,229.,9.,health,health,BLOOD,1.)
 
 func _picks(view,k):
 	var menu=view.mode=="menu"
@@ -248,6 +248,8 @@ func _dialogue(view,k):
 	var center=406.-13.*(1.-_pop(view.age/.257))
 	if well:
 		_coin_art(center,639.+shift,k,1.18)
+	elif view.speaker=="rubbing":
+		_rubbing_art(Vector2(center,620.+shift),1.13,k)
 	else:
 		var art=portraits[view.speaker]
 		var cat=view.speaker=="temple_cat"
@@ -274,7 +276,7 @@ func _dialogue(view,k):
 	var shade=(.65+.35*_ease(view.page_age/.13))*k
 	var limit=933.
 	var rows=_rows(view.text,28,limit,1.1)
-	var hint_rule=view.speaker=="swordsman" and view.mode=="talk" and view.text==book.dialogues.swordsman.choices[0].reply[-1]
+	var hint_rule=view.speaker in ["swordsman","wenyan"] and view.mode=="talk" and view.text==book.dialogues[view.speaker].choices[0].reply[-1]
 	var y=666.-float(rows.size()-1)*19.-(12. if hint_rule else 0.)
 	_ink_text(view.text,582.,y+shift,28,1.1,shade,view.shown,limit)
 	if hint_rule:
@@ -304,7 +306,7 @@ func _small_talk():
 
 func _area():
 	var place=map_record(title_id)
-	var label=place.name if title_id=="ridge" else place.banner
+	var label=place.name if title_id in ["ridge","trail","cliff"] else place.banner
 	var k=minf(_ease(title_age/.23),_ease((1.62-title_age)/.49))
 	var y=98.+12.*(1.-_pop(title_age/.37))
 	var gap=4.+(1.-k)*6.

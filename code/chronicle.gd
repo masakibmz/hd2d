@@ -7,9 +7,10 @@ signal action(key: String)
 const IDS = ["q1_street","q2_temple","q3_duel","q4_done"]
 const FRESH = {
 	"quest":"q1_street", "coin":false, "pet":false, "tossed":false, "bamboo":false,
-	"rank":"", "closing":false, "met_tea":false, "tea_leaf":false
+	"rank":"", "closing":false, "met_tea":false, "tea_leaf":false,
+	"three_swords":false, "cliff_rank":"", "sword":"青萍"
 }
-const LOCS = {"town":"huaidu_town","ridge":"bamboo_ridge"}
+const LOCS = {"town":"huaidu_town","ridge":"bamboo_ridge","trail":"trail","cliff":"cliff"}
 const TASK_RECT = Rect2(31,76,345,54)
 const POUCH=Rect2(382,77,93,52)
 const FAREWELL_RECT = Rect2(1415,710,120,45)
@@ -57,6 +58,7 @@ var prompt_age := 20.0
 var prompt_id := ""
 var mouse_pos := Vector2(-2000,-2000)
 var _old_hp := 100.0
+var _old_qi := 100.0
 var _old_enemy_hp := 100.0
 var _old_posture := 100.0
 var _has_duel := false
@@ -142,9 +144,24 @@ func map_record(map_id:String)->Dictionary:
 	return book.locations[LOCS.get(map_id,"huaidu_town")]
 
 func quest()->Dictionary:
+	if road_open():return book.mountain.steps[mountain_step()]
 	return book.quests[progress.get("quest",IDS[0])]
 
+func road_open()->bool:
+	return progress.bamboo and progress.closing
+
+func mountain_step()->int:
+	if progress.cliff_rank!="":return 3
+	if progress.three_swords:return 2
+	return 1 if state.map=="trail" else 0
+
+func opponent(map_id:String)->String:
+	return "wenyan" if map_id=="cliff" else "swordsman"
+
 func hint(key:String)->String:
+	if book.mountain.gates.has(key):return book.mountain.gates[key]
+	if key=="swordsman":return book.dialogues[opponent(state.map)].name
+	if key=="rubbing":return "细看断碑" if progress.three_swords else "对照残拓"
 	match key:
 		"enter":return book.teahouse_extra.teahouse.enter
 		"exit":return book.teahouse_extra.teahouse.leave
@@ -181,7 +198,7 @@ func notice(line:String,duration:float=3.6):
 	queue_redraw()
 
 func bark(key:String):
-	bark_text=book.dialogues.swordsman.duel_barks.get(key,"")
+	bark_text=book.dialogues[opponent(state.map)].duel_barks.get(key,"")
 	bark_age=0.
 	queue_redraw()
 
@@ -197,7 +214,7 @@ func _begin(s:String):
 	speaker=s
 	response=-1
 	var script=book.dialogues[s]
-	if s=="swordsman":
+	if s in ["swordsman","wenyan"]:
 		_pages(script.before_duel)
 	elif s=="temple_cat" and progress.get("pet",false):
 		_pages(script.after_pet)
@@ -246,7 +263,7 @@ func _page_change():
 		closed=closed or (speaker=="taoist" and progress.get("bamboo",false))
 		if not closed:options=book.dialogues[speaker].choices
 	if mode=="result" and not won and page==lines.size()-1:
-		options=book.dialogues.swordsman.choices
+		options=book.dialogues[speaker].choices
 	queue_redraw()
 
 func interact(key:String):
@@ -254,6 +271,13 @@ func interact(key:String):
 	detail=false
 	memo_age=20.
 	title_age=20.
+	if key=="swordsman":key=opponent(state.map)
+	if key=="rubbing" and progress.three_swords:
+		notice(book.mountain.again)
+		return
+	if key=="dummy" and state.map=="cliff":
+		notice(prefs.text(book.mountain.practice),7.)
+		return
 	if book.dialogues.has(key):
 		if key=="swordsman" and progress.quest not in ["q3_duel","q4_done"]:
 			notice(quest().detail)
@@ -261,6 +285,14 @@ func interact(key:String):
 		_begin(key)
 		return
 	match key:
+		"ascent":
+			if road_open():action.emit("trail")
+			else:notice(quest().detail)
+		"downhill":action.emit("ridge")
+		"summit":
+			if progress.three_swords:action.emit("cliff")
+			else:notice(book.mountain.steps[1].detail)
+		"foothill":action.emit("trail")
 		"storyteller":
 			notice("\n".join(book.teahouse_extra.storyteller.lines),4.3)
 			# The approach event can fire before this frame's anchor is committed.
@@ -292,17 +324,20 @@ func duel_result(victory:bool,grade:String):
 	_switch("result")
 	won=victory
 	rank=grade if book.ui.duel_ranks.has(grade) else "B"
-	speaker="swordsman"
+	speaker=opponent(state.map)
 	response=-1
 	bark_age=20.
 	title_age=20.
 	memo_age=20.
-	var swordsman=book.dialogues.swordsman
+	var swordsman=book.dialogues[speaker]
 	if won:
-		progress.bamboo=true
+		var grade_key="cliff_rank" if speaker=="wenyan" else "rank"
 		var grade_order=["B","A","S"]
-		if grade_order.find(rank)>grade_order.find(progress.get("rank","")):progress.rank=rank
-		_advance("q4_done")
+		if grade_order.find(rank)>grade_order.find(progress[grade_key]):progress[grade_key]=rank
+		if speaker=="swordsman":
+			progress.bamboo=true
+			_advance("q4_done")
+		else:pulse_time=0.
 		_pages(swordsman.on_player_win)
 		action.emit("saved")
 	else:
@@ -332,6 +367,12 @@ func _finish():
 			dirty=_advance(answer.advance_quest)
 		elif answer.get("action","")=="start_duel":
 			begin_duel=true
+		elif answer.get("action","")=="learn" and road_open() and not progress.three_swords:
+			progress.three_swords=true
+			pulse_time=0.
+			notice(book.mountain.learned,5.)
+			action.emit("learn")
+			dirty=true
 	explore()
 	silence=.135
 	if dirty:action.emit("saved")
@@ -389,7 +430,7 @@ func _back():
 		return
 	# Cancelling mid-speech never awards an unheard branch. A completed last
 	# line with no selection pending can also be dismissed with Escape.
-	if options.is_empty() and page+1>=lines.size() and mode!="result" and speaker!="swordsman":
+	if options.is_empty() and page+1>=lines.size() and mode!="result" and speaker not in ["swordsman","wenyan","rubbing"]:
 		_finish()
 	else:
 		explore()
@@ -407,8 +448,28 @@ func slot(kind,picks,i):
 		span=maxf(span,98.+27.*opt.label.length())
 	return Rect2(1688.-span,554.-float(picks.size()-i)*61.,span,55.)
 
+func blade_index()->int:
+	for i in heads.blades.size():
+		if heads.blades[i].name==progress.sword:return i
+	return 0
+
+func equip(i:int):
+	var choice=heads.blades[posmod(i,heads.blades.size())].name
+	if choice==progress.sword:return
+	progress.sword=choice
+	if mode=="folio":
+		chosen_item=0
+		turning=0.
+	action.emit("equip")
+	queue_redraw()
+
+func blade_rect(i:int)->Rect2:
+	return Rect2(1043.+190.*i,467.,174.,62.)
+
 func assets_held():
-	var things=[{"kind":"blade","name":"无名长剑","note":"鞘口的红绳换过三回，剑身依旧没有落款。"}]
+	# All three temperaments share one equipment slot. Quest items retain
+	# their original number keys, including the fifth (the rubbing).
+	var things=[{"kind":"blade","name":"随身名剑"}]
 	if progress.tea_leaf:
 		things.append({"kind":"tea","name":"槐花清茶","note":"临走时添的一包茶。粗陶碗里一泡，便是槐渡满街的花香。"})
 	if progress.coin:
@@ -417,6 +478,8 @@ func assets_held():
 	if progress.bamboo:
 		var victory=book.dialogues.swordsman.on_player_win
 		things.append({"kind":"bamboo","name":"槐渡竹牌","note":victory[1]})
+	if road_open():
+		things.append({"kind":"rubbing","name":"四岳残拓","note":book.mountain.again if progress.three_swords else book.mountain.steps[0].detail})
 	return things
 
 func open_folio(leaf=0):
@@ -460,11 +523,18 @@ func _folio_hit(click):
 			_turn_page(i)
 			return
 	if folio_page==0:
+		if click and chosen_item==0:
+			for i in heads.blades.size():
+				if blade_rect(i).has_point(mouse_pos):
+					equip(i)
+					return
 		for j in manuscript.size():
 			if item_rect(j).has_point(mouse_pos):_select_entry(j)
 
 func _folio_input(key,mouse,action_id=""):
-	if key>=KEY_1 and key<=KEY_4:
+	if folio_page==0 and (key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] or (chosen_item==0 and key in [KEY_ENTER,KEY_KP_ENTER])):
+		equip(blade_index()+(-1 if key==KEY_BRACKETLEFT else 1))
+	elif key>=KEY_1 and key<=KEY_5:
 		_select_entry(key-KEY_1)
 	elif key==KEY_ESCAPE or (action_id=="bag" and mouse!=MOUSE_BUTTON_LEFT) or mouse==MOUSE_BUTTON_RIGHT:
 		action.emit("paper")
@@ -511,6 +581,7 @@ func handle(event:InputEvent)->bool:
 		mouse_pos=event.position
 		if mode=="folio":
 			_folio_hit(false)
+			if folio_page==0 and chosen_item==0:queue_redraw()
 			return true
 		var idx=_option_hit(mouse_pos)
 		if idx>=0:_select(idx)
@@ -649,6 +720,10 @@ func tick(dt:float,new_state:Dictionary):
 		_old_hp=maxf(state.hp,move_toward(_old_hp,state.hp,dt*49.))
 		_old_enemy_hp=maxf(state.enemy_hp,move_toward(_old_enemy_hp,state.enemy_hp,dt*42.))
 		_old_posture=maxf(state.posture,move_toward(_old_posture,state.posture,dt*67.))
+	else:
+		_old_hp=state.hp
+	var qi=new_state.get("qi",100.)
+	_old_qi=maxf(qi,move_toward(_old_qi,qi,dt*73.))
 	_has_duel=state.get("duel",false)
 	if visible and _page_animating(dt):queue_redraw()
 
