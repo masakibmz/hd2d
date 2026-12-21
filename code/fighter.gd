@@ -8,7 +8,7 @@ const ANCHORS=preload("res://assets/sprites/armory/sockets.tres")
 const FORMS=[&"rise",&"return",&"drive",&"moon",&"thrust",&"release",&"execute"]
 const FACES=["_front","_side","_back","_side"]
 const CONTACT=[1,1,1,2,1,1,2]
-# Drawn poses and the intervening drawings. The three rings gate entries
+# Drawn poses and the intervening drawings. The three blade thresholds gate entries
 # 3, 8 and the full loop. No interpolation of the hand, steel or clothing.
 const PULL=[0,-1,1,2,-2,-3,3,-4,4,-5,5,-6]
 const MARK_STRIDE=12
@@ -209,11 +209,11 @@ func hero_pose(c):
 		"charge":
 			var q=c._charge_value()
 			if c.charge_limit==1 and c.charge==1:
-				if floori((t-c.CHIMES[0])*10.)%2==0:_select(&"charge",2,face)
+				if floori((t-c.EDGES[0])*10.)%2==0:_select(&"charge",2,face)
 				else:_select(&"tighten",1,face)
 				return
-			if q<1.:q=clampf((t-c.Intent.TAP)/(c.CHIMES[0]-c.Intent.TAP),0.,1.)
-			_pull(q,t-c.CHIMES[2],face)
+			if q<1.:q=clampf((t-c.Intent.TAP)/(c.EDGES[0]-c.Intent.TAP),0.,1.)
+			_pull(q,t-c.EDGES[2],face)
 		"dash":_select(&"dodge",mini(3,floori(t*4./.286)),face)
 		"guard":
 			if c.catch_time<.25:_select(&"bind",floori(c.catch_time*12.),face)

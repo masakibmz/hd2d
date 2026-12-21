@@ -10,7 +10,7 @@ func expose():
 	else:await super.expose()
 
 func hear(id,_at,_volume):
-	if id in ["chime1","chime2","chime3","release_wave","crosswind","undertow","array","drop","fracture","wood"]:
+	if id.begins_with("pofeng/") or id in ["release_wave","array","drop","fracture","wood"]:
 		print("CUE ",exposures," ",id)
 
 func _study(i):

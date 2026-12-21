@@ -66,7 +66,7 @@ func _cast_blade(i):
 			36:tap(KEY_5)
 			97:key(KEY_R,true)
 			181:
-				check(a.charge==3 and a.fx.style==i,"chimes")
+				check(a.charge==3 and a.fx.style==i,"blades")
 				key(KEY_R,false)
 		step(2)
 		_veil(j,LENGTH)

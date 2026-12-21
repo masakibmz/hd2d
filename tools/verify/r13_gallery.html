@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>破风 · 听剑录 | 槐渡问剑</title>
+<style>
+:root{--ink:#182f2f;--faint:#596c65;--gold:#997038;--hair:#cbc3ae;--red:#943b28;--paper:#f7f3e7;--jade:#245853;--serif:"Songti SC","SimSun","Noto Serif SC",serif;--sans:"Microsoft YaHei","PingFang SC",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 0 0,#d9e1d6,transparent 54%),radial-gradient(ellipse at 95% 70%,#e7dfcc,transparent 48%),#f5f1e6;color:var(--ink);min-height:100vh;font:15px/1.55 var(--sans)}
+main{width:min(1250px,93%);margin:auto;padding:clamp(15px,4vh,54px) 0 18px}
+button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--jade)}
+button{border:0;background:none;padding:0}
+button:hover,select:hover{color:var(--red)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+header,.title,.row,.toolbar,footer,nav,#clock,aside button,.controls,.group{display:flex;align-items:center}
+header,footer,.row,.toolbar,aside button{justify-content:space-between}
+header{border-bottom:1px solid var(--hair);padding-bottom:17px;margin-bottom:22px;gap:16px}
+.title{gap:16px}
+.seal{font:700 17px/1 var(--serif);padding:5px 6px;color:var(--paper);background:var(--red);border:3px double var(--paper);transform:rotate(-4deg);letter-spacing:1px}
+h1{font:400 clamp(38px,4vw,60px)/1.1 "STKaiti","KaiTi",var(--serif);margin:0;letter-spacing:.12em}
+.overline{border-left:1px solid var(--hair);padding-left:20px;color:var(--faint);font:14px/1.8 var(--serif);letter-spacing:.15em}
+.overline b{color:var(--ink);font-size:17px}
+nav{gap:3px}
+nav button{padding:9px 22px;letter-spacing:.15em;font:600 19px var(--serif);border-bottom:2px solid transparent}
+nav button[aria-pressed=true]{border-color:var(--red);color:var(--red);background:#fff7e970}
+nav i{display:inline-block;width:7px;height:7px;transform:rotate(45deg);background:var(--sw);margin-right:12px;vertical-align:3px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(226px,23%);gap:clamp(20px,3vw,46px)}
+.player{min-width:0}
+.stage{position:relative;box-shadow:0 9px 24px #1b352822;background:#142527;aspect-ratio:64/27}
+video{cursor:pointer;display:block;width:100%;height:100%}
+#caption{position:absolute;pointer-events:none;left:0;bottom:0;right:0;padding:35px 19px 13px;font:16px var(--serif);color:#fff8e5;letter-spacing:.12em;background:linear-gradient(transparent,#101e20bf);text-shadow:0 1px 6px #000}
+#expand{position:absolute;right:14px;bottom:9px;color:#fff8e5;display:grid;place-items:center;width:30px;height:30px}
+#expand:hover{background:#ffffff30}
+#expand svg{width:18px;stroke:currentColor;fill:none;stroke-width:1.7}
+.toolbar{margin:19px 0 8px;gap:12px;flex-wrap:wrap}
+.controls,.group{gap:12px}
+.controls button,.group button,select{font:14px var(--sans);padding:8px 11px;white-space:nowrap;border:1px solid var(--hair);background:#fffdf844}
+#play{color:#fffae8;border-color:var(--jade);background:var(--jade);min-width:98px;letter-spacing:.1em}
+#play:hover{background:var(--ink)}
+#loop[aria-pressed=true]{background:#dce4d7;color:#204843;border-color:var(--jade)}
+#clock{font:13px Consolas,monospace;color:var(--faint);min-width:114px;justify-content:end}
+#now{font-weight:bold;color:var(--ink)}
+#wave{position:relative;height:72px;background:linear-gradient(transparent 49%,#aa9f834f 50%,transparent 51%);margin:6px 0}
+canvas,#scrub{position:absolute;inset:0;width:100%;height:100%}
+#scrub{opacity:0;margin:0}
+#wave:focus-within{outline:1px solid var(--gold)}
+#beats{display:flex;gap:7px;flex-wrap:wrap}
+#beats button{font-size:13px;padding:3px 9px;border-left:2px solid var(--gold);background:#fffffb78}
+#beats button:nth-child(-n+2){border-color:var(--red)}
+#beats button.active{color:var(--red);background:#eddfcf}
+#beats span{font:12px Consolas,monospace;opacity:.76;margin-left:6px}
+#detail{margin:14px 0 0;font:16px/1.65 var(--serif);color:var(--ink)}
+aside{border-top:3px double var(--hair);align-self:start}
+aside button{width:100%;gap:8px;min-height:clamp(43px,6.7vh,62px);border-bottom:1px solid var(--hair);transition:background .15s;padding:7px 12px}
+aside button strong{font:600 17px var(--serif);letter-spacing:.08em}
+aside button span{font-size:12px;color:var(--faint)}
+aside button b{font:12px Consolas,monospace;color:var(--gold);margin-right:12px}
+aside button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+aside button[aria-pressed=true] span,aside button[aria-pressed=true] b{color:#e5c696}
+aside button:not([aria-pressed=true]):hover{background:#fffaf48a}
+footer{border-top:1px solid var(--hair);margin-top:24px;padding-top:13px;font:13px var(--sans);color:var(--faint);gap:12px;flex-wrap:wrap}
+footer label{display:flex;align-items:center;gap:7px}
+footer input{width:98px}
+#status{color:var(--red)}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}aside{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}aside button{min-height:49px}.overline{font-size:12px}}
+@media(max-width:680px){header{align-items:stretch;flex-direction:column;gap:12px;padding-bottom:0;margin-bottom:12px}.overline{padding-left:12px}.title{gap:11px}nav button{flex:1;font-size:17px;padding:8px}.toolbar{gap:8px;margin-top:13px}.controls,.group{gap:6px}.controls button,.group button,select{padding:8px 9px;font-size:13px}#play{min-width:83px}#clock{min-width:0;font-size:12px}#wave{height:58px}#beats button{font-size:12px;padding:4px 6px}#detail{font-size:15px}aside{gap:0 4px}aside button{flex-direction:column;justify-content:center;gap:4px;padding:10px 2px}aside button b{display:none}aside button strong{font-size:15px}aside button span{font-size:11px}#caption{font-size:13px;padding:24px 13px 10px}#expand{right:5px;bottom:3px}footer{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="title"><span class="seal">槐渡<br>问剑</span><h1>破风</h1><div class="overline"><b>无名剑法</b><br>听潮坪 · 听剑录 R13</div></div>
+<nav aria-label="换剑">
+<button style="--sw:#368980"><i></i>青萍</button>
+<button style="--sw:#b28338"><i></i>玄岳</button>
+<button style="--sw:#ad4035"><i></i>残红</button>
+</nav>
+</header>
+<div class="layout">
+<section class="player" aria-label="实机试听">
+<div class="stage"><video playsinline preload="auto" aria-label="点击播放或暂停"></video>
+<div id="caption"></div>
+<button id="expand" title="全屏画面" aria-label="全屏画面"><svg viewBox="0 0 24 24"><path d="M2 9V2H9 M15 2H22V9 M22 15V22H15 M9 22H2V15"/></svg></button></div>
+<div class="toolbar">
+<div class="controls"><button id="play">▶ 播放</button><button id="prev">上一帧</button><button id="next">下一帧</button></div>
+<div class="group"><button id="loop" aria-pressed="false">循环</button>
+<select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".75">0.75 ×</option><option value=".5">0.5 ×</option><option value=".25">0.25 ×</option></select>
+<div id="clock"><span id="now">0.00</span> / <span id="end"></span> s</div></div>
+</div>
+<div id="wave"><canvas></canvas><input type="range" id="scrub" aria-label="拖动试听进度" min="0" value="0" step="1"></div>
+<div id="beats" aria-label="跳到出招时点"></div>
+<p id="detail"></p>
+<div id="status" role="alert"></div>
+</section>
+<aside aria-label="试听片段"></aside>
+</div>
+<footer><span>空格 播放或暂停　·　← → 逐帧　·　点波形或招式标记定位</span><span>60 帧 / 秒　·　48 kHz 立体声</span><label>音量<input type="range" id="volume" min="0" max="100" value="90"></label></footer>
+</main>
+<!--MEDIA-->
+<script>
+'use strict';
+const clips=/*MANIFEST*/{};
+const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+const video=$('video'),canvas=$('canvas'),ctx=canvas.getContext('2d'),seek=$('#scrub');
+const names=['青萍','玄岳','残红'];
+const modes=[
+ ['full','完整出招','两响三刃','按 5 起盾，长按 R 或左键。听到第二响再松手。三剑先后穿桩，回锋时只留轻擦。'],
+ ['pair','只听两响','纯剑鸣','单独播放两道金属声，间隔 560 毫秒。这里裁掉了起手的等待，画面从第一响前开始。'],
+ ['charge','带风蓄力','按住不放','从按下开始，第一响透亮，第二响更短、更重。放剑前的这一段只听风声和剑鸣。'],
+ ['scene','场景混音','含配乐','与完整出招取自同一次实机演示，保留听潮坪的配乐、环境声与脚步声。'],
+ ['short','提前松手','一响两刃','有盾时按住约 0.90 秒松手。此时只听过一响，已有两道剑痕亮起，可以发两刃。'],
+ ['single','无盾蓄力','一响一刃','无盾时，约 0.40 秒响一次。继续按住只留风声，松手放出一刃。'],
+ ['air','挥空','有风无撞击','向空处出剑。听三次破风和折返，与木桩前的完整出招对照。'],
+ ['cancel','闪避打断','不再补响','第一响后按 Shift 闪避。剑鸣自然消散，蓄力风声停止，不再发出第二响或剑气。'],
+ ['long','长按蓄满','超过三秒','起手时有盾，持续按住约 3.38 秒。风声延续，剑鸣只响两次。即使盾已消退，仍能放出三刃。']
+];
+const labels={note0:'初鸣',note1:'再鸣',release:'松手',cancel:'闪避',cut0:'一剑',cut1:'二剑',cut2:'三剑',back2:'回锋'};
+let sword=0,mode=0,clip,url,raf,marks=[];
+function update(){
+ if(!clip)return;
+ const t=video.currentTime, f=Math.min(clip.frames-1,Math.floor(t*60+.001));
+ seek.value=f; $('#now').textContent=t.toFixed(2);
+ seek.setAttribute('aria-valuetext','第 '+(f+1)+' 帧');
+ const w=canvas.width,h=canvas.height,pos=Math.min(w-1,t*60/clip.frames*w);
+ ctx.clearRect(0,0,w,h);
+ const dx=w/clip.wave.length;
+ clip.wave.forEach((v,i)=>{
+   const y=Math.max(2,v*h*.0043);
+   ctx.fillStyle=dx*i<pos?'#275b53':'#a8b4a7';
+   ctx.fillRect(dx*i,h/2-y,Math.max(1,dx*.65),2*y);
+ });
+ marks.forEach(([frame,id],i)=>{
+   ctx.fillStyle=id.startsWith('note')?'#a4432b':'#967546';
+   const x=frame/clip.frames*w;
+   ctx.fillRect(x,6,2,h-12);
+   ctx.beginPath();ctx.moveTo(x-6,3);ctx.lineTo(x+7,3);ctx.lineTo(x+1,12);ctx.fill();
+   $('#beats').children[i].classList.toggle('active',frame<=f&&(!marks[i+1]||marks[i+1][0]>f));
+ });
+ ctx.fillStyle='#142b2b';ctx.fillRect(pos,0,3,h);
+}
+function draw(){update();if(!video.paused)raf=requestAnimationFrame(draw)}
+function play(){video.play().catch(e=>{if(e.name!=='AbortError')$('#status').textContent='请点击播放，或用新版 Edge / Chrome 打开此页。'})}
+function toggle(){if(video.paused)play();else video.pause()}
+function jump(frame){video.currentTime=Math.min(clip.frames-1,Math.max(0,frame))/60;update()}
+function step(delta){video.pause();jump(Number(seek.value)+delta)}
+function select(auto=true){
+ video.pause();
+ const [kind,title,,detail]=modes[mode],key=sword+'_'+kind;
+ clip=clips[key];
+ $('#status').textContent='';
+ $('#caption').textContent=names[sword]+'  /  '+title;
+ $('#detail').textContent=detail;
+ all('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===sword));
+ all('aside button').forEach((b,i)=>b.setAttribute('aria-pressed',i===mode));
+ $('#end').textContent=(clip.frames/60).toFixed(2);
+ seek.max=clip.frames-1;
+ marks=clip.events.filter(([f,id])=>labels[id]);
+ $('#beats').replaceChildren();
+ for(const [f,id] of marks){
+   const b=document.createElement('button');
+   b.innerHTML=labels[id]+'<span>'+(f/60).toFixed(2)+'</span>';
+   b.title='定位到第 '+(f+1)+' 帧';
+   b.onclick=()=>jump(f);
+   $('#beats').appendChild(b);
+ }
+ const str=atob($('#media_'+key).textContent), bytes=new Uint8Array(str.length);
+ for(let i=0;i<bytes.length;i++)bytes[i]=str.charCodeAt(i);
+ if(url)URL.revokeObjectURL(url);
+ url=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+ video.src=url;
+ video.defaultPlaybackRate=video.playbackRate=Number($('#speed').value);
+ video.volume=$('#volume').value/100;
+ update();if(auto)play();
+}
+modes.forEach(([,title,meta],i)=>{
+ const b=document.createElement('button');
+ b.innerHTML='<strong><b>'+String(i+1).padStart(2,'0')+'</b>'+title+'</strong><span>'+meta+'</span>';
+ b.onclick=()=>{mode=i;select()};
+ $('aside').appendChild(b);
+});
+all('nav button').forEach((b,i)=>b.onclick=()=>{sword=i;select()});
+$('#play').onclick=video.onclick=toggle;
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
+$('#volume').oninput=e=>video.volume=e.target.value/100;
+$('#speed').onchange=e=>video.defaultPlaybackRate=video.playbackRate=Number(e.target.value);
+$('#loop').onclick=e=>{video.loop=!video.loop;e.target.setAttribute('aria-pressed',video.loop)};
+$('#expand').onclick=()=>{if(video.requestFullscreen)video.requestFullscreen();else video.webkitEnterFullscreen?.()};
+video.onplay=()=>{$('#play').textContent='Ⅱ 暂停';cancelAnimationFrame(raf);draw()};
+video.onpause=()=>{$('#play').textContent='▶ 播放';cancelAnimationFrame(raf);update()};
+video.onerror=()=>$('#status').textContent='无法解码此段，请用新版 Edge 或 Chrome 打开。';
+video.onseeked=video.onloadedmetadata=video.onended=update;
+seek.oninput=()=>{video.pause();jump(Number(seek.value))};
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('select,#volume'))return;
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+});
+new ResizeObserver(()=>{
+ canvas.width=Math.round(canvas.clientWidth*devicePixelRatio);
+ canvas.height=Math.round(canvas.clientHeight*devicePixelRatio);update()
+}).observe(canvas);
+select(false);
+</script>
+</body>
+</html>

@@ -231,7 +231,7 @@ func combat(hz):
 			expect(a.shield==24.,"shield")
 		emit(KEY_R,true)
 		for i in ceili(([1.49,.87,1.31][n-1])*hz):step(dt)
-		expect(a.charge==n and a.swords.docked()==3,"chimes %d"%n)
+		expect(a.charge==n and a.swords.docked()==3,"blades %d"%n)
 		var before=cues.get("wood",0)
 		emit(KEY_R,false)
 		var paused=false

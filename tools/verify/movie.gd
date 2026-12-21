@@ -38,6 +38,7 @@ func stop_inputs():
 	for k in keys:
 		if keys[k]:event(k,false)
 func audio(id,_p,_db):
+	if id.begins_with("pofeng/"):id=id.get_slice("_",1)
 	cues[id]=cues.get(id,0)+1
 func check(ok,what):
 	checked+=1
@@ -109,13 +110,13 @@ func ward():
 func charge(label,button,count,length):
 	mark(label)
 	var sent=a.waves.emitted
-	var sound=cues.get("chime3",0)
+	var sound=cues.get("note1",0)
 	event(button,true)
 	await go(length)
-	check(a.charge==count,label+" chimes")
+	check(a.charge==count,label+" blades")
 	event(button,false)
 	await go(.56)
-	check(a.waves.emitted==sent+count and cues.get("chime3",0)==sound+int(count==3),label+" releases")
+	check(a.waves.emitted==sent+count and cues.get("note1",0)==sound+int(count==3),label+" releases")
 func run():
 	dt=1./60.
 	g=Game.new()
@@ -258,7 +259,7 @@ func run():
 	mark("退亦有方")
 	await fade(0.)
 	await ward()
-	await charge("引剑三鸣",KEY_R,3,1.60)
+	await charge("引剑两鸣",KEY_R,3,1.60)
 	await go(.5)
 	await fade(1.)
 	a.warp(Vector2(-2.81,1.88))

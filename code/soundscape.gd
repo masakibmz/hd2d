@@ -5,8 +5,7 @@ const AUDIO="res://assets/audio/"
 const FOOT=["stone","grass","floor","water","wet"]
 const PAPER=["page","select","ink"]
 const COMBAT=["draw","sheathe","swing0","swing1","swing2","swing3","guard","parry","spark","hit","wood","dash"]
-# Three separate blade takes stay at their recorded pitch. The strength of
-# the catch and the sleeve movement carry the charge. Impacts use a shuffle bag.
+# Legacy chimes remain available for learning and equipping a sword.
 const TECHNIQUES=["chime1","chime2","chime3","release_wave","parry","slip","taiji","reflect",
 	"execute1","execute2","execute3","tell0","tell1","tell2","tell3"]
 const FADE_IN=.936
@@ -31,6 +30,7 @@ const LEVEL={
 	"coin":[-9.,-4.9],"cup":[-13.2,-8.],"door":[-12.7,-6.],"door_close":[-12.7,-6.],
 	"clap":[-14.,-9.],"cat":[-12.6,-12.],"page":[-19.,-6.],"select":[-19.,-6.],
 	"ink":[-22.3,-6.],"wing":[-19.,-14.],"cloth":[-21.,-6.]}
+var wind=AudioStreamPlayer.new()
 var beds={}
 var effects={}
 var voices=[]
@@ -136,6 +136,7 @@ func _ready():
 		add_child(bed)
 		beds[id]=bed
 		if id in ["ref_bgm","air"]:bed.play()
+	_register_blades()
 	_register("district","sfx/",1)
 	for id in LEVEL:
 		if id in ["wing","cloth"]:
@@ -163,6 +164,36 @@ func _ready():
 		player.bus=sends.Life
 		add_child(player)
 		voices.append(player)
+
+func _register_blades():
+	wind.name="DrawWind"
+	wind.bus=sends.Blades
+	wind.volume_db=-6.
+	add_child(wind)
+	for style in 3:
+		var prefix="pofeng/%d_"%style
+		for kind in ["charge","single"]:
+			# The WAV import stores the crossfaded 680 ms sustain in sample frames.
+			effects[prefix+kind]=[load(AUDIO+prefix+kind+".wav")]
+		for kind in ["note","cut","back","wood","guard","body"]:
+			for j in (2 if kind=="note" else 3):
+				var id=prefix+kind+str(j)
+				effects[id]=[load(AUDIO+id+".wav")]
+				bags[id]=[]
+
+func _draw_wind(actor,menu):
+	# Follow the current draw. A tap never starts the bed. Seeking past
+	# the tap window keeps the two swells aligned with the live notes.
+	if menu or not actor.enabled or actor.state!="charge":
+		if wind.playing:wind.stop()
+		return
+	var single=actor.charge_limit==1
+	var stream=effects["pofeng/%d_"%actor.fx.style+("single" if single else "charge")][0]
+	if wind.stream==stream and wind.playing:return
+	wind.stream=stream
+	var t=actor.elapsed
+	var seam=.64 if single else 1.51
+	wind.play(t if t<seam else seam+fmod(t-seam,.68))
 
 func _register(id,folder,count):
 	var samples=[]
@@ -274,6 +305,12 @@ func ui(id):
 
 func play(id,where,gain_db=-6.):
 	if closed:return
+	if id.begins_with("pofeng/"):
+		var cue=id.get_slice("_",1)
+		if cue.begins_with("note"):duck=maxf(duck,.38)
+		elif gain_db>=-6. and not cue.begins_with("back"):duck=maxf(duck,.64)
+		_voice(id,where,gain_db,1.,"Blades")
+		return
 	# These are distinct registrations of the existing close recordings.
 	# Dip the bed independently, without touching the player's mixer.
 	match id:
@@ -294,12 +331,6 @@ func play(id,where,gain_db=-6.):
 			_voice("guard",where,-15.,.67,"Blades")
 			_voice("reflect",where,-18.,.72,"Blades")
 			duck=1.
-			return
-		"crosswind":
-			_voice("swing2",where,-15.,1.16,"Blades")
-			return
-		"undertow":
-			_voice("release_wave",where,-15.,.79,"Blades")
 			return
 	if id in PAPER or id=="tick":
 		ui("select" if id=="tick" else id)
@@ -433,6 +464,7 @@ func _cloth(dt,world,menu):
 
 func tick(dt,actor,cam,menu):
 	if closed:return
+	_draw_wind(actor,menu)
 	hush=cam.hush if not menu else 0.
 	if unmute<1.:
 		unmute=move_toward(unmute,1.,dt*13.7)
@@ -490,7 +522,7 @@ func fade_out(amount):
 func shutdown():
 	if closed:return
 	closed=true
-	for player in beds.values()+voices:
+	for player in beds.values()+voices+[wind]:
 		player.stop()
 		player.stream=null
 

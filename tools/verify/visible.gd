@@ -40,6 +40,7 @@ func stop_inputs():
 	for k in keys:
 		if keys[k]:event(k,false)
 func audio(id,_p,_db):
+	if id.begins_with("pofeng/"):id=id.get_slice("_",1)
 	cues[id]=cues.get(id,0)+1
 func check(ok,what):
 	checked+=1
@@ -83,7 +84,7 @@ func full_draw(slot):
 	for i in 143:
 		await tick()
 		if a.charge==3:break
-	check(a.charge==3 and a.charge_limit==3,"three chimes")
+	check(a.charge==3 and a.charge_limit==3,"three blades")
 
 func trio(slot,label):
 	event(slot,false)
@@ -119,9 +120,9 @@ func run():
 	for key in g.music.effects:
 		if key in ["cloth","wing"]:continue
 		for item in g.music.effects[key]:
-			check(item and item.resource_path.begins_with("res://assets/audio/sfx/"),"audio "+key)
+			check(item and item.resource_path.begins_with("res://assets/audio/pofeng/" if key.begins_with("pofeng/") else "res://assets/audio/sfx/"),"audio "+key)
 			count+=1
-	check(count==91,"all samples")
+	check(count==91+57,"all samples")
 	check(g.sheets.brush.bank.size()==16 and g.sheets.brush.forms.size()==7,"brush pool")
 	var body=a.hero
 	var first=body.samples
@@ -169,7 +170,7 @@ func run():
 	event(KEY_R,true)
 	await go(2.45)
 	photo("无盾久蓄")
-	check(a.charge==1 and cues.get("chime1",0)==1 and not cues.has("chime2"),"unshielded ring")
+	check(a.charge==1 and cues.get("note0",0)==1 and not cues.has("note1"),"unshielded ring")
 	event(KEY_R,false)
 	await go(.318)
 	photo("常态一刃")
@@ -186,7 +187,7 @@ func run():
 	await until_ward()
 	photo("五键授盾")
 	await full_draw(KEY_R)
-	photo("实机三鸣")
+	photo("实机两鸣")
 	await trio(KEY_R,"五键三刃")
 	a.warp(Vector2(3.79,1.88))
 	g.rig.tick(.01,a.pos,true)
@@ -203,7 +204,7 @@ func run():
 	await full_draw("L")
 	photo("第四剑接蓄力")
 	await trio("L","第四剑三刃")
-	check(cues.get("wood",0)>=7,"four cuts and three independent contacts")
+	check(cues.get("wood",0)+cues.get("wood0",0)+cues.get("wood1",0)+cues.get("wood2",0)>=7,"four cuts and three independent contacts")
 	a.warp(Vector2(4.04,1.88))
 	g.rig.tick(.01,a.pos,true)
 	await go(.4)
@@ -244,7 +245,7 @@ func run():
 	for j in 105:
 		if a.charge==3:break
 		await tick()
-	photo("对阵三响")
+	photo("对阵两响")
 	await trio(KEY_R,"对阵三刃")
 	check(a.waves.landed==3,"three duel impacts")
 	g.mount("ridge",Vector2(-2.12,1.88))

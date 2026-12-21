@@ -62,6 +62,7 @@ func set_nav():
 		navs[g.land.map]=load(source).new().prepare(g.land,g.cast.pos,.122,.337)
 	nav=navs[g.land.map]
 func sounds(id,_a,_db):
+	if id.begins_with("pofeng/") and "_wood" in id:id="wood"
 	cues[id]=1+cues.get(id,0)
 func go(key):
 	set_nav()
@@ -211,7 +212,7 @@ func test_main():
 	await go("dummy")
 	tap(KEY_F)
 	await wait_sim(19)
-	expect("退亦有方" in g.ink.memo and "一响一刃" in g.ink.memo,"dummy teaching")
+	expect("退亦有方" in g.ink.memo and "第二响松手出三刃" in g.ink.memo,"dummy teaching")
 	await pose("training")
 	emit(KEY_R,true)
 	await wait_sim(101)

@@ -24,6 +24,7 @@ class Wave:
 	var hit_dummy=false
 	var hit_body=false
 	var ordinal:int
+	var style:int
 	var span:float
 	var trail=0.
 	var size=1.
@@ -95,7 +96,7 @@ func travel(w:Wave,t:float)->float:
 
 func _turn(owner,w:Wave):
 	w.returning=true
-	if w.ordinal==0:owner.sound.emit("swing2",owner._eye(w.p),-15.)
+	owner._blade_sound(w.style,"back",w.ordinal,owner._eye(w.p))
 	w.turn=w.p
 	var length=w.p.distance_to(owner.pos)
 	w.bend=w.axis.orthogonal()*minf(.89,.126*length)*[.47,-1.,1.][w.ordinal]
@@ -115,7 +116,7 @@ func _home(owner,w:Wave,dt:float,due:float)->bool:
 			if _touch(w.p,next,target,.59 if post else .79):
 				w.touched_back=true
 				back_hits+=1
-				owner._return_contact((next-w.p).normalized(),post)
+				owner._return_contact((next-w.p).normalized(),post,w)
 	w.p=next
 	if u<.99999:return true
 	owner.swords.dock(w.slot)
@@ -170,14 +171,14 @@ func _advance(owner,w:Wave,dt:float)->bool:
 		if owner.duel and not w.hit_body and _touch(w.p,next,owner.enemy_pos,.83):
 			w.hit_body=true
 			landed+=1
-			owner._wave_contact(w.axis,w.deflected,w.ordinal)
+			owner._wave_contact(w)
 			if w.slot>=0:w.span=minf(w.span,.95+(owner.enemy_pos-w.p).dot(w.axis))
 		if not w.hit_dummy and owner.world.npcs.has("dummy") and (w.slot<0 or not owner.duel):
 			var post=owner.world.npcs.dummy
 			if _touch(w.p,next,post,.57):
 				w.hit_dummy=true
 				if owner.wenyan and owner.swords:owner.flight.gain(owner)
-				owner._splinter(w.axis,2,true)
+				owner._splinter(w.axis,2,true,w)
 				if w.slot>=0:w.span=minf(w.span,.95+(post-w.p).dot(w.axis))
 				if w.ordinal==2:owner.fx.blossom(owner._eye(post),w.axis)
 	w.p=next

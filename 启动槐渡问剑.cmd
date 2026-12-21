@@ -61,6 +61,7 @@ if not exist ".godot\imported\portrait_wenyan.svg-*.ctex" exit /b 1
 if not exist ".godot\imported\ref_bgm.ogg-*.oggvorbisstr" exit /b 1
 if not exist ".godot\imported\duel.ogg-*.oggvorbisstr" exit /b 1
 if not exist ".godot\imported\chime3_01.wav-*.sample" exit /b 1
+if not exist ".godot\imported\2_note1.wav-*.sample" exit /b 1
 if not exist ".godot\imported\execute3_01.wav-*.sample" exit /b 1
 if not exist ".godot\imported\swing3_04.wav-*.sample" exit /b 1
 if not exist ".godot\imported\parry_glow.png-*.ctex" exit /b 1

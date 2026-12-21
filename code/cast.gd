@@ -37,7 +37,9 @@ const MOVES_EARLY=[0,1,3,2,0,1,2,3]
 const MOVES_LATE=[2,1,0,3,1,2,3,0]
 const TIDE_EARLY=[3,1,0,2,3,0,1,0]
 const TIDE_LATE=[0,1,0,3,2,1,3,0]
-const CHIMES=[.396,.806,1.219]
+# Blade eligibility, sockets and pose flashes stay on the original clock.
+const EDGES=[.396,.806,1.219]
+const NOTES=[.655,1.215]
 # 退亦有方 uses three existing, separately registered sword contacts.
 # The first cut withdraws, then the two replies recover the distance.
 const ART_FORMS=[0,1,3]
@@ -161,6 +163,7 @@ var charge_limit:int:
 		if state in ["prime","charge","wave"]:return _draw_limit
 		return 3 if shield>0. else 1
 var charge=0
+var notes=0
 var charge_echo=0
 var wave_cuts=0
 var charge_flash=0.
@@ -829,8 +832,8 @@ func _charge_value():
 	if state in ["prime","charge"]:
 		if charge>=charge_limit:return float(charge_limit)
 		var i=mini(charge,2)
-		var low=0. if i==0 else CHIMES[i-1]
-		return i+clampf((elapsed-low)/(CHIMES[i]-low),0.,1.)
+		var low=0. if i==0 else EDGES[i-1]
+		return i+clampf((elapsed-low)/(EDGES[i]-low),0.,1.)
 	if state=="wave":return charge_echo*(1.-smoothstep(.16,.41,elapsed))
 	return 0.
 
@@ -999,8 +1002,9 @@ func _consume():
 				state="prime"
 				busy=true
 				# A held follow-up can preload the draw during the long
-				# turn, but must still cross its first chime after this cut.
+				# turn, but must still cross its first edge after this cut.
 				elapsed=minf(intent.age,.349 if held_from_cut else .15)
+				notes=0
 				charge=0
 				charge_flash=0.
 				_aim(WAVE_AIM,true)
@@ -1237,7 +1241,7 @@ func _tick_form(dt):
 		distance=minf(distance,maxf(0.,pos.distance_to(world.npcs.dummy)-.94))
 	_travel(facing*distance)
 	if t>gap+.106 and dir!=Vector2.ZERO and state not in ["execute","art"] and not (state=="wave" and waves.awaiting_cut()):_travel(dir*dt*1.895)
-	if not whoosh_sent and t>=gap-.062:
+	if state!="wave" and not whoosh_sent and t>=gap-.062:
 		whoosh_sent=true
 		sound.emit("swing%d"%[0,1,2,3,1,2,2][swing],_point(pos),-6.6)
 	if not struck and t+.000001>=gap:
@@ -1318,10 +1322,15 @@ func _tick_hero(dt):
 		if elapsed>=Intent.TAP:
 			if flight.hover:flight.ground(self)
 			state="charge"
-		while charge<charge_limit and elapsed>=CHIMES[charge]:
+		while charge<charge_limit and elapsed>=EDGES[charge]:
 			charge+=1
 			charge_flash=1.
-			sound.emit("chime%d"%charge,_eye(pos),-6.)
+		# Only the live draw can trigger a note. No delayed callbacks survive
+		# a release, a cancelled action or a change of district.
+		var single=charge_limit==1
+		if notes<(1 if single else 2) and elapsed>=(EDGES[0] if single else NOTES[notes]):
+			_blade_sound(fx.style,"note",notes,_eye(pos))
+			notes+=1
 	elif intent.secondary and not holding:_block(false)
 	elif not intent.secondary and hold<=0. and holding:
 		holding=false
@@ -1330,14 +1339,19 @@ func _tick_hero(dt):
 	_free_move(dt)
 
 
-func _splinter(axis,index,wave=false):
+func _blade_sound(style,kind,ordinal,at,gain=-6.):
+	sound.emit("pofeng/%d_%s%d"%[style,kind,ordinal],at,gain)
+
+func _splinter(axis,index,wave=false,blade=null):
 	if wenyan and swords and not wave and not duel:flight.gain(self)
 	var anchor=world.npcs.dummy
 	var wood=_eye(anchor,.71)+Vector3(dummy_tilt.x,0.,dummy_tilt.y)*.668
 	var hit_axis=(axis+axis.orthogonal()*[.199,-.231,.077,-.15,.03][index]).normalized()
 	dummy_rate=(dummy_rate+hit_axis*[3.331,4.044,4.42,5.13,4.856][index]).limit_length(5.167)
 	dummy_hit=.28
-	sound.emit("wood",wood,-3.4)
+	if blade and not blade.deflected:
+		_blade_sound(blade.style,"wood",blade.ordinal,wood,-20. if blade.returning else -6.)
+	else:sound.emit("wood",wood,-3.4)
 	fx.burst(wood,"chips",7 if wave else 9+index*2,hit_axis,.81+.051*index)
 	fx.contact(wood,axis,(.72 if index==0 else 1.) if wave else 1.21 if index==3 else .92)
 	tremor.emit(.041+.009*index)
@@ -1407,34 +1421,36 @@ func _reflect(at,axis):
 func _launch_wave(w):
 	# Play one acoustic attack at each real launch, never while merely queued.
 	var j=w.ordinal
+	w.style=fx.style
 	if swords:swords.launch(self,w)
 	if swords and not w.deflected:
 		var turn=[0,3,1][j]
 		if fx.sheets:fx.sheets.slash(_point(pos),w.axis,turn)
 		fx.sword_accent(_point(pos),w.axis,turn)
-		if j==1:sound.emit("crosswind",_eye(pos),-7.)
 		if j==2:
-			sound.emit("undertow",_eye(pos),-7.)
 			fx.echo()
 			tremor.emit(.057)
 			_impulse(_point(pos),w.axis,"sword",1.48)
 	wave_cuts=j+1
 	if fx.sheets:fx.sheets.brush.uses[j]+=1
-	sound.emit(["release_wave","swing0","swing3"][j],_eye(w.origin),[-6.,-12.4,-8.7][j])
+	_blade_sound(w.style,"cut",j,_eye(w.origin))
 
-func _return_contact(axis,post):
+func _return_contact(axis,post,blade):
 	# No extra stun or second launch. Only a real posture break can stop a tell.
 	if post:
-		_splinter(axis,0,true)
+		_splinter(axis,0,true,blade)
 		return
 	var tip=_eye(enemy_pos,.86)
 	fx.contact(tip,axis,.63)
-	sound.emit("guard" if foe_guard else "hit",tip,-10.)
+	_blade_sound(blade.style,"guard" if foe_guard else "body",blade.ordinal,tip,-20.)
 	foe_hurt=.27
 	pause_hit=maxf(pause_hit,.009 if pos.distance_squared_to(enemy_pos)>12.25 else .016)
 	_damage_foe(.85 if foe_guard else 1.7,5.2)
 
-func _wave_contact(axis,returned,index):
+func _wave_contact(blade):
+	var axis=blade.axis
+	var returned=blade.deflected
+	var index=blade.ordinal
 	if ending():return
 	if wenyan and swords and not returned:flight.gain(self)
 	var tip=_eye(enemy_pos,.72)
@@ -1442,7 +1458,8 @@ func _wave_contact(axis,returned,index):
 	var harm=(13.6 if returned else 5.9+index*.84)*(.55 if guarding else 1.)
 	var chip=26. if returned else 6.8
 	if index==2 and not returned:fx.blossom(tip,axis)
-	sound.emit("guard" if guarding else "hit",tip,-5.)
+	if returned:sound.emit("hit",tip,-5.)
+	else:_blade_sound(blade.style,"guard" if guarding else "body",index,tip)
 	fx.contact(tip,axis,1.26 if returned else .89)
 	foe_hurt=.5
 	foe_impact=1.

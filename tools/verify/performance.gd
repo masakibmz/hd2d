@@ -38,6 +38,7 @@ func stop_inputs():
 	for k in keys:
 		if keys[k]:event(k,false)
 func audio(id,_p,_db):
+	if id.begins_with("pofeng/"):id=id.get_slice("_",1)
 	cues[id]=cues.get(id,0)+1
 func check(ok,what):
 	checked+=1
@@ -198,7 +199,7 @@ func run():
 			await go(.43)
 		await go(.22)
 	measurements.append("".join(["PRACTICE ",cues]))
-	check(cues.get("chime3",0)==loops*2 and cues.get("chime1",0)==loops*3 and cues.get("dash",0)==loops*4,"repeated actions")
+	check(cues.get("note1",0)==loops*2 and cues.get("note0",0)==loops*3 and cues.get("dash",0)==loops*4,"repeated actions")
 	section="duel"
 	await ward_duel()
 	for fight in (3 if long_run else 1):
@@ -223,7 +224,7 @@ func charged(slot,expected):
 	event(slot,true)
 	var end=now+2.33
 	while now<end and a.charge!=3:await tick()
-	check(a.charge==3,"three chimes")
+	check(a.charge==3,"three blades")
 	event(slot,false)
 	await go(.82)
 	check(a.waves.emitted==expected,"three real launches")

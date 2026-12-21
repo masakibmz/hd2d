@@ -56,7 +56,7 @@ func step(n=1):
 	for i in n:a.tick(dt,true)
 
 func audio(id,_at,_db):
-	sounds.append([id,a.elapsed])
+	sounds.append([id.get_slice("_",1) if id.begins_with("pofeng/") else id,a.elapsed])
 
 func heard(id):
 	var total=0
@@ -263,7 +263,7 @@ func unshielded_check():
 		step(ceili(.24*hz))
 		event(key,false)
 		step(ceili(.74*hz))
-		check(a.swing==0 and a.waves.emitted==0 and heard("swing0")==1,"before chime is a light cut")
+		check(a.swing==0 and a.waves.emitted==0 and heard("swing0")==1,"before the first edge is a light cut")
 		start()
 		event(key,true)
 		var poses={}
@@ -272,8 +272,8 @@ func unshielded_check():
 			if a.charge==1:poses[String(a.hero.clip)+str(a.hero.frame)]=true
 		var ui=a.sword_ui()
 		check(ui.charge_value==1. and ui.charge_limit==1 and a.charge==1,"long hold capped")
-		check(heard("chime1")==1 and heard("chime2")==0 and heard("chime3")==0,"one chime only")
-		check(poses.size()==2 and poses.has("charge2") and poses.has("tighten1"),"held first ring breathes")
+		check(heard("note0")==1 and heard("note1")==0,"one chime only")
+		check(poses.size()==2 and poses.has("charge2") and poses.has("tighten1"),"held first edge breathes")
 		event(key,false)
 		var cuts={}
 		for i in ceili(.5*hz):
@@ -290,7 +290,7 @@ func unshielded_check():
 	check(a.state=="charge" and a.charge==1,"one input still held")
 	event(KEY_R,false)
 	step(ceili(.54*hz))
-	check(a.waves.emitted==1 and heard("release_wave")==1,"release on final key-up")
+	check(a.waves.emitted==1 and heard("cut0")==1,"release on final key-up")
 	label="back-to-back draws"
 	start()
 	event(KEY_R,true)
@@ -298,7 +298,7 @@ func unshielded_check():
 	event(KEY_R,false)
 	event("L",true)
 	step(ceili(.72*hz))
-	check(a.charge==1 and a.waves.emitted==1 and heard("chime1")==2,"next attack survives release recovery")
+	check(a.charge==1 and a.waves.emitted==1 and heard("note0")==2,"next attack survives release recovery")
 	event("L",false)
 	step(ceili(.32*hz))
 	check(a.waves.emitted==2 and a.intent.primary==0,"second input releases second wave")
@@ -327,7 +327,7 @@ func charge_check():
 		var states={}
 		var previous=100
 		var hip=-100
-		for j in ceili((a.CHIMES[n-1]+(.32 if n==3 else .062))*hz):
+		for j in ceili((a.EDGES[n-1]+(.32 if n==3 else .062))*hz):
 			step()
 			if a.state=="charge":
 				var id=String(a.hero.clip)+str(a.hero.frame)
@@ -339,8 +339,8 @@ func charge_check():
 					grip.append(a.hero.grip.x)
 					check(a.hero.hip.y>=hip,"weight descends")
 					hip=a.hero.hip.y
-					check(absf(a.elapsed-a.CHIMES[rings.size()-1])<=dt+.00001 and a.charge_flash>.99,"ring exposure")
-					check(sounds[-1][0]=="chime%d"%rings.size(),"ring sound")
+					check(absf(a.elapsed-a.EDGES[rings.size()-1])<=dt+.00001 and a.charge_flash>.99,"edge exposure")
+		check(heard("note0")==int(n>=2) and heard("note1")==int(n==3),"notes independent of blades")
 		check(a.charge==n and rings.size()==n,"charge level")
 		if n==3:
 			check(states.size()==14,"6 keys, 6 passing drawings and full pair "+str(states.keys()))
@@ -366,7 +366,7 @@ func charge_check():
 				check(absf(a.elapsed-wave.age-DEPART[i])<.00001,"sub-frame launch offset")
 				check(absf(a.elapsed-DEPART[i])<=dt+.00001,"displayed launch")
 				check(a.hero.clip==&"release" and a.hero.frame==i+1,"launch pose "+str(i))
-				check(sounds[-1][0]==["release_wave","swing0","swing3"][i],"launch sound "+str(i))
+				check(sounds[-1][0]=="cut%d"%i,"launch sound "+str(i))
 				record.append(a.hero.frame)
 		check(launched.size()==n and a.waves.emitted==n,"actual emitted count")
 		check(settles.has(["rise","return","settle"][n-1]),"recovery follows last cut")
@@ -374,7 +374,7 @@ func charge_check():
 		if n==3:print("TIMING ",hz," drawn=",states.size()," grip=",grip," rings=",rings," launches=",launched," offsets=",precise," release=",record)
 		step(ceili(1.14*hz))
 		check(a.waves.active.is_empty() and a.waves.reserve.size()==12,"retire waves")
-		check(heard("wood")==n,"each cut reaches the post once")
+		check(heard("wood0")+heard("wood1")+heard("wood2")==n,"each cut reaches the post once")
 
 func step_pause(n):
 	for j in n:a.tick(dt,false)
@@ -388,8 +388,8 @@ func routes_check():
 			else:earn_by_four()
 			event(key,true)
 			step(ceili(1.38*hz))
-			check(a.state=="charge" and a.charge==3 and a.charge_limit==3,"immediate hold enters three-ring stance")
-			check(heard("chime1")==1 and heard("chime2")==1 and heard("chime3")==1,"each chime exactly once")
+			check(a.state=="charge" and a.charge==3 and a.charge_limit==3,"immediate hold enters three-blade stance")
+			check(heard("note0")==1 and heard("note1")==1,"each note exactly once")
 			event(key,false)
 			step(ceili(.47*hz))
 			check(a.waves.emitted==3 and a.wave_cuts==3,"three cuts after award")

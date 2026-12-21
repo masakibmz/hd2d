@@ -13,7 +13,7 @@ const TECHNIQUES=["退亦有方","太极卸劲","踏浪惊鸿","万剑朝宗"]
 
 func _warm_combat_type():
 	_txt("青萍玄岳残红闻砚沈霜",128.,118.,30,IVORY,BRUSH)
-	_txt("真气盾剩余一二三四响连斩出畏之执讯连连破势剑心通明飞光掠影一剑开天"+"".join(TECHNIQUES),120.,137.,18,IVORY,SONG)
+	_txt("真气盾剩余一二三四刃连斩出畏之执讯连连破势剑心通明飞光掠影一剑开天"+"".join(TECHNIQUES),120.,137.,18,IVORY,SONG)
 	_txt("0123456789.  秒",120.,153.,18,IVORY,SONG)
 	_txt("卸势宽松助战闪避金招红招剑气太极",120.,177.,18,IVORY,SONG)
 	_txt("退亦有方真气盾破护体",171.,269.,44,IVORY,BRUSH)
@@ -127,7 +127,7 @@ func _blade_meter(data,y,k):
 				_leaf(low,low+axis*pct,3.6,_alpha(GLAZE,k))
 				if pct>=.999:_line(low.x,low.y,low.x+15.,low.y-25.,_alpha(Color.WHITE,k),1.85)
 	var hint=""
-	if charge>.01:hint=["引剑","一响","二响","三响"][count]
+	if charge>.01:hint=["引剑","一刃","二刃","三刃"][count]
 	if data.chain>=0:hint="连斩  "+["一","二","三","四"][data.chain]
 	if data.art_step>=0:hint="出畏之" if data.art_step==0 else "执讯连连"
 	_txt(hint,x+164.,y-26.,18,_alpha(PEARL,k),SONG,false,.94)

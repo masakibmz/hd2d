@@ -145,7 +145,7 @@ func docked()->int:
 	return n
 
 func prepare():
-	# Reserve a free slot first. Only the next necessary note may call
+	# Reserve a free slot first. Only the next necessary slot may call
 	# back an airborne blade early.
 	order.clear()
 	for busy in [false,true]:
@@ -156,7 +156,7 @@ func due(actor,slot:int)->float:
 	if actor.state!="charge":return INF
 	var j=order.find(slot)
 	if j>=actor.charge_limit:return INF
-	return maxf(0.,actor.CHIMES[j]-actor.elapsed)
+	return maxf(0.,actor.EDGES[j]-actor.elapsed)
 
 func launch(actor,w):
 	var i=order[w.ordinal]

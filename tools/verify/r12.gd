@@ -7,7 +7,7 @@ var hz=120
 var dummy_hits=0
 
 func note(id,_at,_gain):
-	if id=="wood":dummy_hits+=1
+	if id=="wood" or "_wood" in id:dummy_hits+=1
 
 func sim(time):
 	for i in ceili(time*hz):

@@ -24,6 +24,7 @@ const START=Vector2(.0,.4)
 const SPAWN={"town":START,"ridge":Vector2(0,4.6),"room":Vector2(0,3.18),
 	"trail":Vector2(0,8.),"cliff":Vector2(0,4.1)}
 var preview=""
+var listening="--r13-practice" in OS.get_cmdline_user_args()
 var book:Dictionary
 var mats
 var land
@@ -86,7 +87,7 @@ func _ready():
 	for district in ["ridge","trail","cliff","practice"]:
 		if "--r10-"+district in OS.get_cmdline_user_args():preview=district
 	if "--r11-practice" in OS.get_cmdline_user_args():preview="practice"
-	if "--r12-practice" in OS.get_cmdline_user_args():preview="practice"
+	if listening or "--r12-practice" in OS.get_cmdline_user_args():preview="practice"
 	if preview!="":
 		savefile=""
 	elif OS.get_cmdline_user_args().has("--lab") or qa:
@@ -186,9 +187,9 @@ func _preview():
 		cast.turn_toward(land.npcs.dummy)
 		cast.gait.clear(cast._dir_index(cast.facing))
 		cast.swords.reset(cast)
-		if cast.flight.training:
+		if cast.flight.training and not listening:
 			ink.notice(prefs.text("{flight} 突进　{ultimate} 开阵　按住 {flight} 追斩，松手留势　再按 {ultimate} 收剑"),5.)
-		else:ink.notice(prefs.text("[ / ] 换剑　　按 {art} 起盾，长按 {attack_alt} 听满三响再松手。"),5.)
+		else:ink.notice(prefs.text("[ / ] 换剑　　按 {art} 起盾，长按 {attack_alt} 听到第二响松手出三刃。"),5.)
 	_update_ui(0.)
 
 func _fit_desktop():
@@ -355,7 +356,7 @@ func mount(id,location):
 		air.setup(land,rig)
 		ensembles[id]=[cast,air]
 	cast.hp=clampf(hp,1.,100.)
-	cast.flight.training=id=="cliff" and "--r12-practice" in OS.get_cmdline_user_args()
+	cast.flight.training=id=="cliff" and (listening or "--r12-practice" in OS.get_cmdline_user_args())
 	cast.flight.reset()
 	cast.assist=prefs.values.assist
 	var blade=ink.blade_index()
@@ -577,7 +578,7 @@ func _action(key):
 			var blade=ink.blade_index()
 			cast.equip(blade)
 			if not cast.duel:
-				music.play("chime%d"%(blade+1),cast.hero.position,-13.)
+				if cast.state not in ["prime","charge"]:music.play("chime%d"%(blade+1),cast.hero.position,-13.)
 				if ink.mode=="explore":
 					ink.notice("%s　·　%s"%[ink.progress.sword,ink.heads.blades[blade].art],1.33)
 				_store(true)
@@ -827,6 +828,7 @@ func leave(exit_code=0):
 	fade.tween_property(veil,"color:a",1.,.16)
 	fade.tween_method(music.fade_out,1.,0.,.16)
 	await fade.finished
+	fade=null
 	music.shutdown()
 	var start=Time.get_ticks_msec()
 	var ticks=0
