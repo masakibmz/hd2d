@@ -171,6 +171,21 @@ func check_cancel():
 	check(flight.late==3 and flight.pass_age>=.923,"return deadline")
 	for b in a.swords.blades:check(not b.chasing and not b.strip.visible,"all blades at rest")
 
+func check_rider():
+	fresh(OPEN)
+	tap(KEY_SPACE)
+	sim(.35)
+	for i in 8:
+		var heading=Vector2.RIGHT.rotated(i*PI/4.)
+		a.turn_toward(a.pos+heading)
+		sim(.05)
+		var axis=a.fx.ride_axis(a.facing)
+		var screen=Vector2(axis.x,-axis.dot(a.fx.UP))
+		var expected=Vector2(heading.x,heading.y*sin(deg_to_rad(34.))).normalized()
+		check(a.riding() and a.fx.flock.visible and screen.distance_to(expected)<.001,"ride heading %d"%i)
+	tap(KEY_SPACE)
+	sim(.35)
+
 func run():
 	g=Game.new()
 	g.qa=true
@@ -183,6 +198,7 @@ func run():
 	check_cels()
 	check_back()
 	check_walk()
+	check_rider()
 	check_motion()
 	check_cancel()
 	print("R14 CHECKS ",checks," lite=",g.rig.lite," failures=",failed)

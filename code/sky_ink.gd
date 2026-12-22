@@ -101,18 +101,24 @@ func _streak(b:Vector3,c:Vector3,d:Vector3,e:Vector3,scale0:float,k:float,dye:in
 		p=q
 		old=wing
 
+# Match the ground heading in the camera plane. Keep enough of the
+# northbound point above the rider's silhouette to read the direction.
+func ride_axis(facing:Vector2)->Vector3:
+	var ground=Vector3(facing.x,0.,facing.y)
+	return (X*ground.x+UP*ground.dot(UP)).normalized()
+
 func _rider(a,f,t):
-	var dir=Vector3(a.facing.x,0.,a.facing.y)
-	var spin=1. if dir.x>=0. else -1.
-	var leading=(X*spin*.71+dir*.32+UP*.102).normalized()
+	var leading=ride_axis(a.facing)
+	var across=VIEW.cross(leading).normalized()
 	var p=a._point(a.pos)+Y*a.arc_height-UP*.039-VIEW*.031
-	var foot=p+leading*1.18
+	var north=maxf(0.,leading.dot(UP))
+	var foot=p+leading*(1.18+.48*north*north)
 	var amount=smoothstep(.13,1.06,a.arc_height)
 	if f.move=="fall":amount*=1.-smoothstep(.17,.293,t)
 	_sword(foot,leading,2.52,amount,style,7,Shape.RIDE)
 	var home=foot-leading*2.07
 	for j in (1 if sky and sky.lite else 2):
-		var curl=UP*(.075*sin(clock*5.+j*2.)-.085*j)
+		var curl=across*(.075*sin(clock*5.+j*2.)-.085*j)
 		var trail=home-leading*(.78+j*.54)+curl
 		_streak(trail,trail+curl+leading*.31,home+curl*.34,foot-leading*(.58+.39*j),.031+.008*j,amount*.74,style,9)
 		needle(trail,leading,fposmod(clock*1.41+j*.36,1.),amount,style,j)
