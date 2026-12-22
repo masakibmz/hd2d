@@ -460,7 +460,13 @@ func _rest(actor,b:Blade,i:int,dt:float):
 	var lit=(charging and actor.charge>j) or (cutting and actor.charge_echo>j and actor.wave_cuts<=j)
 	_layout(actor,b,i,dt,lit)
 	if b.flight:
+		b.show()
 		_fly(actor,b,dt)
+		return
+	var ridden=actor.riding() or actor.flight.hover or actor.flight.move=="gather"
+	b.visible=not (ridden and i==style)
+	if not b.visible:
+		b.strip.hide()
 		return
 	if _pass(actor,b,i,dt):return
 	if lit and not b.was_lit:b.pulse=1.

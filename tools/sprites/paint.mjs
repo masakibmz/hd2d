@@ -324,6 +324,7 @@ export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)
     streamer(start,at(start,-1,3),at(end,3,1-R(4*drift)),end,1.13,red,blood,verm);
   }
   function sheath(){
+    if(d.noSheath)return;
     const base=at(hip,side?5:back?-7:6,-1);
     const pitch=side?Math.min(25-2*sin(t),(-hip[1]-4)*1.75):Math.min(36,(-hip[1]-4)*2.1);
     const U=dir(back?pitch:180-pitch);
@@ -526,7 +527,10 @@ export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)
   scarfEnds();
   hem();
   const feet=d.near?[left,right]:[right,left];
-  for(const foot of feet)trousers(foot,foot===right,foot===feet[1]);
+  for(const foot of feet){
+    const knee=d.planted?mix(at(hip,foot===right?2:-2,0),at(foot,side?2:0,-4),.55):null;
+    trousers(foot,foot===right,foot===feet[1],knee);
+  }
   if(side||front)sheath();
   const mudra=d.sign!=null;
   const reachAcross=aiming||mudra||body==="guard"||body==="parry"||body==="bind";

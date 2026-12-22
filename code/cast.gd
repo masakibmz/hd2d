@@ -138,6 +138,10 @@ var match_age=0.
 var invulnerable=0.
 var stun_left=0.
 var arc_height=0.
+var ride_dir=Vector2.RIGHT
+var ride_turn=0.
+var ride_wind=0.
+var ride_surge=0.
 var ride_requested=false
 var ride_height=0.
 var sprint_time=0.
@@ -382,7 +386,7 @@ func equip(index:int):
 	hero.equip(index)
 	_bind_outline()
 	for e in fx.echoes:
-		if e.body==hero and e.node.material_override.get_shader_parameter("trail") not in [hero.TINGMING,hero.WIND,hero.CURRENTS]:
+		if e.body==hero and e.node.material_override.get_shader_parameter("trail") not in [hero.TINGMING,hero.WIND,hero.CURRENTS,hero.BOARDING]:
 			e.node.material_override.set_shader_parameter("equipment",index)
 	if fx.sheets:fx.sheets.brush.style=index
 
@@ -1196,6 +1200,10 @@ func riding():
 
 func toggle_ride():
 	if sit or duel or busy or state!="idle" or flight.heart>0. or flight.coda:return
+	if not riding():
+		ride_dir=facing
+		ride_wind=0.
+		ride_turn=0.
 	ride_requested=not ride_requested
 	sprint_time=0.
 	follow_through=-1.
@@ -1227,7 +1235,7 @@ func _free_move(dt):
 	if holding:target_speed=Motion.GUARD_SPEED if duel else 1.54
 	if charging:target_speed=Motion.CHARGE_SPEED
 	if riding():
-		ride_height=move_toward(ride_height,1. if ride_requested else 0.,dt*4.5)
+		ride_height=move_toward(ride_height,1. if ride_requested else 0.,dt/(.296 if ride_requested else .333))
 		arc_height=smoothstep(0.,1.,ride_height)*(1.15+.07*sin(cycle*4.7))
 		target_speed=Motion.RIDE_SPEED if ride_requested else Motion.JOG_SPEED
 		if not riding():_foot(true)
@@ -2031,6 +2039,13 @@ func tick(dt:float,active:bool):
 			foe_gait.request(enemy_dir)
 			foe_gait.advance(display,enemy_pos-old_enemy,maxf(.79,foe_speed/3.),foe_move in ["rest","pursue","recover"],3.17)
 			foe_gait.pivot(display)
+	if riding() or flight.hover or flight.move=="gather":
+		var diff=ride_dir.angle_to(facing)
+		ride_dir=ride_dir.rotated(clampf(diff,-display*12.,display*12.))
+		ride_turn=move_toward(ride_turn,minf(1.,absf(diff)*1.2),display*9.)
+		var wind=minf(1.,speed.length()/Motion.RIDE_SPEED)
+		ride_surge=move_toward(ride_surge,wind-ride_wind,display*6.)
+		ride_wind=move_toward(ride_wind,wind,display*4.8)
 	_pose(display)
 	if fx.sheets:
 		fx.sheets.brush.protect(self)

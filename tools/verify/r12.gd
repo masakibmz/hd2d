@@ -195,8 +195,12 @@ func test_misc():
 	open_heart()
 	key(KEY_2,true)
 	sim(.28)
+	# This assertion exercises story unlocks. Developer mode also enables swords on the ridge.
+	var developer=g.prefs.values.developer
+	g.prefs.values.developer=false
 	g.mount("ridge",Vector2(0,4.6))
 	key(KEY_2,false)
+	g.prefs.values.developer=developer
 	check(flight.heart==0. and flight.move=="" and not g.cast.swords,"new district")
 	g.mount("cliff",START_MARK)
 	check(g.cast.flight.heart==0. and not g.cast.intent.flight and g.cast.arc_height==0.,"no inherited hold")

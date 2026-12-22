@@ -10,6 +10,7 @@ const CURRENTS=preload("res://assets/sprites/r15/currents.png")
 const CURRENT_DATA=preload("res://assets/sprites/r15/currents.tres")
 static var exposures={}
 static var painted={}
+const BOARDING=preload("res://assets/sprites/r15/boarding.png")
 const WIND=preload("res://assets/sprites/hero/wind.png")
 const WIND_POINTS=preload("res://assets/sprites/hero/wind.tres")
 const WIND_CLIPS=[&"soar",&"float",&"glide",&"mount"]
@@ -125,6 +126,7 @@ func _with_sky()->SpriteFrames:
 			_mounted.add_frame(id,cel)
 	_mount_stance(marks)
 	_mount_cels(marks,CURRENTS,CURRENT_DATA,3)
+	_mount_cels(marks,BOARDING,preload("res://assets/sprites/r15/boarding.tres"),1)
 	_mounted.set_meta("marks",marks)
 	return _mounted
 
@@ -269,10 +271,16 @@ func hero_pose(c):
 	var t:float=c.elapsed
 	var i=floori(t*12.+.000012)
 	var face=c.gait.face
-	if c.riding():
-		face=c._dir_index(c.facing)
-		if c.ride_height<1.:_select(&"mount",floori(c.ride_height*8.),face)
-		else:_select(&"glide" if c.walking else &"float",floori(c.cycle*11.)%8,face)
+	if c.riding() or (c.flight.hover and c.state=="idle"):
+		var dir=c.ride_dir
+		var diagonal=absf(dir.x)>.41 and absf(dir.y)>.37
+		face=(1 if dir.x>0 else 3) if diagonal else c._dir_index(dir)
+		var slope=("_se" if dir.y>0 else "_ne") if diagonal else ""
+		if c.riding() and not c.ride_requested:exposure("alight",(1.-c.ride_height)*.333,face)
+		elif c.riding() and c.ride_height<1.:exposure("mount",c.ride_height*.296,face)
+		elif c.ride_turn>.32 or (c.ride_wind>.19 and c.ride_wind<.68):exposure("bank"+slope,fposmod(c.cycle,.72),face)
+		elif c.ride_wind>=.68:exposure("glide"+slope,fposmod(c.cycle,.832),face)
+		else:exposure("float"+slope,fposmod(c.cycle,1.44),face)
 		return
 	if c.soaring():
 		_select(&"soar",c.gait.column(8),face)

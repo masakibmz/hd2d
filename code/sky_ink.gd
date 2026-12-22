@@ -1,12 +1,12 @@
 extends "res://code/sword_ink.gd"
-## Seal ranks and the riding sword sample the inventory paintings.
+## Only the seal ranks use the inventory paintings.
 const SKY_STEEL=preload("res://shaders/sky_steel.gdshader")
 const INLAYS=preload("res://assets/ui/armory.png")
 const FIBRES=preload("res://assets/vfx/brush/xuan.png")
 const LIMIT=56
 enum Shape { SEAL, RIDE, CAGE, FALL }
-# Match the relative lengths of the three 2048 x 384 paintings in the folio.
-const RIDE_LENGTH=[681.,789.,584.]
+const RIDERS=preload("res://assets/sprites/r15/steel.png")
+const RIDE_LENGTH=[2.41,2.54,2.33]
 const DROP=.14
 const GIANT=4.68
 const BURIAL=1./3.
@@ -34,6 +34,7 @@ func _make_flock():
 	steel.shader=SKY_STEEL
 	steel.render_priority=7
 	steel.set_shader_parameter("forgings",INLAYS)
+	steel.set_shader_parameter("riders",RIDERS)
 	steel.set_shader_parameter("paper",FIBRES)
 	flock=MultiMeshInstance3D.new()
 	flock.name="SwordRain"
@@ -67,11 +68,11 @@ func _sword(tip:Vector3,dir:Vector3,size:float,alpha:float,school:int,seed:int,s
 	var wide=1.73
 	match shape:
 		Shape.SEAL:across=across.rotated(v,sin(seed*1.68+clock*2.)*.44)
-		Shape.RIDE:wide=1.
+		Shape.RIDE:wide=1.42
 		Shape.CAGE:wide=.75
 		Shape.FALL:wide=.92
 	var basis=Basis(v*size,across*size*wide,v.cross(across)*size)
-	var opacity=alpha if shape==Shape.FALL else alpha*_clear(tip)
+	var opacity=alpha if shape in [Shape.FALL,Shape.RIDE] else alpha*_clear(tip)
 	var data=Color(opacity,fposmod(seed*.691,1.),buried,float(shape))
 	flock.multimesh.set_instance_transform(shown,Transform3D(basis,tip))
 	flock.multimesh.set_instance_custom_data(shown,data)
@@ -106,23 +107,32 @@ func ride_axis(facing:Vector2)->Vector3:
 	return (X*ground.x+UP*ground.dot(UP)).normalized()
 
 func _rider(a,f,t):
-	var leading=ride_axis(a.facing)
-	var across=VIEW.cross(leading).normalized()
-	var length=RIDE_LENGTH[style]*.0043
-	# The broad dark blade sits lower so its top edge meets the boots.
-	var p=a._point(a.pos)+Y*a.arc_height-UP*([.013,.026,.012][style]*length)-VIEW*.031
-	# Keep a visible tip beyond the hair, and the pommel clear of the
-	# crown in the reverse view. The short sword needs more forward reach.
+	var leading=ride_axis(a.ride_dir)
 	var vertical=leading.dot(UP)
-	var reach=maxf(1.84,length*.62) if vertical>0. else length*.58
-	var tip=p+leading*lerpf(length*.455,reach,vertical*vertical)
-	var amount=smoothstep(.13,1.06,a.arc_height)
-	if f.move=="fall":amount*=1.-smoothstep(.17,.293,t)
-	_sword(tip,leading,length,amount,style,7,Shape.RIDE)
+	var length=RIDE_LENGTH[style]*(1.-.065*vertical*vertical)
+	var p=Vector3(a.pos.x,a.ground_y+.047+a.arc_height,a.pos.y)-VIEW*.074
+	p-=UP*([.031,.049,.027][style]*length)
+	var reach=lerpf(length*.478,1.90 if vertical>0. else length*.55,vertical*vertical)
+	var center=p+leading*(reach-length*.5)
+	var lift=a.ride_height if a.riding() else smoothstep(.0,.85,a.arc_height)
+	var part=smoothstep(0.,.91,lift)
+	if part<1. and a.swords:
+		var b=a.swords.blades[style]
+		var arc=sin(PI*part)
+		center=b.rest.lerp(center,part)+X*arc*(.81 if a.ride_dir.x>=0. else -.81)+VIEW*arc*.46
+		leading=UP.rotated(VIEW,lerp_angle(b.angle,atan2(-leading.x,vertical),part))
+		length=lerpf(b.length0,length,part)
+	var tip=center+leading*length*.5
+	var across=VIEW.cross(leading).normalized()
+	var amount=1. if a.swords else part
+	var pressure0=clampf(a.ride_wind*.47+a.ride_turn*.33+absf(a.ride_surge)+sin(PI*part)*.8,0.,1.)
+	_sword(tip,leading,length,amount,style,7,Shape.RIDE,pressure0)
 	if amount<.01:return
 	var tail=tip-leading*length*.962
-	var speed=clampf(a.speed.length()/a.Motion.RIDE_SPEED,0.,1.) if a.walking else 0.
-	var gain=amount*(.38+.62*speed)
+	var speed=a.ride_wind
+	var gain=amount*part*(.33+.48*speed+.19*pressure0)
+	var slip=tail-leading*(.28+speed*1.13)+across*(a.ride_turn*.45+.06*sin(clock*6.))
+	_streak(slip,slip+leading*.35+across*.07,tail-across*.06,tail+leading*.39,[.044,.092,.034][style],gain*.73,style,9)
 	# In front view the pommel hides behind the head. Catch a little
 	# reflected light on the exposed edge instead of drawing over the face.
 	if vertical<-.96:

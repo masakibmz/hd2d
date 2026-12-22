@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, blend_mix;
 #include "jian.gdshaderinc"
 
 uniform sampler2D forgings : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D riders : source_color, filter_linear, repeat_disable;
 uniform float beat;
 uniform vec4 caster;
 uniform vec4 enemy;
@@ -62,9 +63,20 @@ void fragment() {
 	if (note.w<.5) {
 		metal=seal(p,UV,note,dye.x);
 	} else if (note.w<1.5) {
-		// One full inventory row, including its transparent outline and openwork.
 		vec2 atlas=vec2(UV.x,(dye.x+UV.y)/3.);
-		metal=texture(forgings,atlas);
+		metal=texture(riders,atlas);
+		float x=UV.x, y=UV.y-.5;
+		float w=beat*(dye.x==1.?2.4:4.1);
+		float pulse=.5+.5*sin(w);
+		float stream=texture(paper,vec2(x*.72-w*.17,y*.36+.12*sin(x*9.-w))).g;
+		float flare=smoothstep(.62,1.,cos(x*11.-w*1.7+stream*.81));
+		float roll=.065*sin(x*13.-w+stream)+.12*cos(x*4.+w*.67);
+		float edge=1.-smoothstep(.01,.065,abs(y-roll));
+		float steam=(1.-smoothstep(.11,.45,abs(y)+.08*stream))*sin(x*3.14159);
+		float wrap=steam*(.10+.055*pulse+.13*note.z+.27*edge);
+		metal.rgb+=p.glint*metal.a*flare*(.045+.29*edge+.11*note.z);
+		metal.rgb=mix(p.silk,metal.rgb,metal.a);
+		metal.a+=wrap*(1.-metal.a);
 	} else {
 		// The large blade is solid. A thin edge picks up the moving light.
 		float t=UV.x;
@@ -79,7 +91,7 @@ void fragment() {
 	}
 	// Preserve the live casting hand and the opponent's windup.
 	float cover=mix(.14,1.,smoothstep(.27,.82,length(at_hero*vec2(1.32,.89))));
-	if (note.w>.5 && note.w<1.5) cover=smoothstep(.32,.68,length(at_hero));
+	if (note.w>.5 && note.w<1.5) cover=1.;
 	float warn=mix(1.,smoothstep(.27,.96,length(at_foe)),enemy.w);
 	ALBEDO=metal.rgb;
 	ALPHA=clamp(metal.a*note.x*cover*warn,.0,1.);

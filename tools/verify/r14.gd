@@ -208,7 +208,7 @@ func check_rider():
 	fresh(OPEN)
 	tap(KEY_SPACE)
 	sim(.35)
-	check(a.fx.steel.get_shader_parameter("forgings")==g.ink.ARMORY,"rider uses inventory paintings")
+	check(a.fx.steel.get_shader_parameter("riders")==a.fx.RIDERS and a.fx.RIDERS!=g.ink.ARMORY,"dedicated riding plates")
 	for school in [1,2,0]:
 		g.ink.equip(school)
 		sim(.12)

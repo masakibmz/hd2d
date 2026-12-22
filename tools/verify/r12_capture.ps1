@@ -1,8 +1,8 @@
 # Run under PowerShell on Windows. The invisible parent is never shown.
 # Do not use screen capture. The child renderer writes its own SubViewport.
-param([string]$Work=$env:HDWORK, [string]$FFmpeg='ffmpeg',[switch]$Film,[switch]$Study,[switch]$R14,[switch]$Settle,[string]$Output=$env:HDSHOTS)
+param([string]$Work=$env:HDWORK, [string]$FFmpeg='ffmpeg',[switch]$Film,[switch]$Study,[switch]$R14,[switch]$R15,[switch]$Settle,[string]$Output=$env:HDSHOTS)
 $ErrorActionPreference='Stop'
-if($R14 -or $Settle){$Study=$true}
+if($R15 -or $R14 -or $Settle){$Study=$true}
 if ($Study -and (!$Output -or $Film)) { throw 'Set HDSHOTS and HDWORK for the effects study.' }
 if (!$Work) { throw 'Set HDWORK to a new capture directory.' }
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
@@ -30,7 +30,8 @@ try {
         '--resolution','320x136', '--disable-render-loop', '--disable-vsync', '--fixed-fps','60',
         '--log-file',"`"$log`"", '--quit-after',$(if($Study){'45000'}else{'3000'}))
     if($Study){
-        if($Settle){$opts+=@('--audio-driver','Dummy','--script','tools/verify/r14_settle.gd','--','--r14-practice')}
+        if($R15){$opts+=@('--audio-driver','Dummy','--script','tools/verify/r15_photos.gd','--','--r14-practice')}
+        elseif($Settle){$opts+=@('--audio-driver','Dummy','--script','tools/verify/r14_settle.gd','--','--r14-practice')}
         elseif($R14){$opts+=@('--audio-driver','Dummy','--script','tools/verify/r14_photos.gd','--','--r14-practice')}
         else{$opts+=@('--audio-driver','Dummy','--script','tools/verify/sky_study.gd','--','--r12-practice')}
         if($env:HD_LITE){ $opts+='--lite' }
