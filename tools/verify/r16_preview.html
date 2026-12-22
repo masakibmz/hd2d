@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>授剑 · 槐渡问剑</title>
+<style>
+@font-face{font-family:brush;src:url(BRUSH_URI)}*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#14221f;--paper:#fff1d3;--gold:#e2bd82;--dim:#bcb8a8;--rule:#e2bd8238}
+body{margin:0;background:radial-gradient(ellipse at 53% 12%,#243532,transparent 72%),#101817;color:var(--paper);font:16px/1.55 "Microsoft YaHei",sans-serif}
+main{width:min(95vw,1440px,calc((100svh - 220px)*2.37));min-width:min(95vw,960px);margin:auto;padding:18px 0}
+header,.row,nav,.pair,.bar{display:flex;align-items:center}header,.row,.bar{justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule);padding-bottom:12px}
+h1{font:normal 32px brush;margin:0;letter-spacing:2px}h1 img{width:23px;height:23px;vertical-align:3px;margin-left:4px}
+button,select{font:inherit;color:inherit;background:none;cursor:pointer;border:none;border-radius:2px;padding:5px 11px}
+button:hover,select:hover,summary:hover{color:var(--gold)}button:focus-visible,select:focus-visible{outline:1px solid var(--gold)}
+button[aria-pressed=true]{color:var(--gold);background:#e2bd8210}select{border:1px solid var(--rule);background:#182522}
+nav{gap:clamp(4px,1.3vw,22px)}nav button{font:21px brush;padding:9px 14px;color:var(--dim);position:relative}
+nav button[aria-pressed=true]{background:transparent;color:var(--paper)}
+nav button[aria-pressed=true]:after{position:absolute;content:"";left:50%;bottom:-13px;width:6px;height:6px;background:#b9442d;transform:rotate(45deg)}
+.pair{gap:8px;flex-wrap:wrap}.small,label,summary{color:var(--dim);font-size:14px}.row{padding:13px 0}#who{font:20px brush;color:var(--gold);margin-right:6px}
+.stage{position:relative;background:#111c19;overflow:hidden;isolation:isolate}
+canvas{display:block;width:100%;height:auto;touch-action:manipulation}
+.stage:fullscreen{display:grid;place-items:center;background:#0b1211}.stage:fullscreen canvas{max-height:100vh;object-fit:contain}
+#mark{position:absolute;top:14px;right:16px;font-size:14px;color:var(--paper);background:#14221fd6;padding:4px 12px;pointer-events:none}
+#mark:empty{display:none}.bar{padding:11px 0;gap:9px;border-bottom:1px solid var(--rule)}
+#play{color:var(--ink);background:var(--gold);min-width:70px}#range{flex:1;min-width:75px;accent-color:var(--gold);cursor:pointer}
+#time{font:14px Consolas,monospace;color:var(--dim);min-width:96px}
+p{margin:10px 0;line-height:1.7}summary{cursor:pointer}
+#refs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}#refs a{color:var(--paper);font-size:14px;text-decoration:none}#refs img{width:100%;display:block;margin-top:12px}
+dialog{background:#172623;color:var(--paper);border:1px solid var(--rule);padding:22px;max-width:min(90vw,620px)}dialog::backdrop{background:#090f0dcc}
+#bindings{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+#bindings button{display:flex;gap:14px;align-items:center;justify-content:space-between;border:1px solid var(--rule)}
+kbd{background:var(--paper);color:var(--ink);font:16px Georgia,"Microsoft YaHei";padding:1px 9px}
+[hidden]{display:none!important}#note{min-height:24px}#close{color:var(--gold)}
+@media(max-width:930px){main{padding-top:8px}header{gap:6px}nav{order:3;width:100%;justify-content:space-around}nav button{font-size:18px;padding:5px 2px}h1{font-size:25px}.pair{gap:3px}.bar,.row{gap:5px}.small,label,summary{font-size:13px}button,select{padding:4px 6px;font-size:14px}#refs{grid-template-columns:1fr 1fr}#bindings{grid-template-columns:1fr}}
+</style>
+<main>
+<header><h1>槐渡问剑<img id="chop" alt=""></h1>
+<nav aria-label="教学表现"><button>残影示范</button><button>墨染时停</button><button>以声代字</button><button>剑谱残页</button></nav>
+<div class="pair"><label for="quality">教学提示</label><select id="quality"><option>完整</option><option>简略</option><option>关闭</option></select></div></header>
+<div class="row"><div class="pair"><span id="who"></span><select id="form" aria-label="招式"></select><button id="prev" aria-label="上一招">‹</button><button id="next" aria-label="下一招">›</button></div>
+<div class="pair"><button id="compare">原景对照</button><button id="camera" aria-pressed="true">镜头跟进</button><button id="try">亲手试招</button><button id="keys">改键</button></div></div>
+<div class="stage"><canvas width="1536" height="648" id="scene" aria-label="槐渡问剑招式试看" tabindex="0"></canvas><span id="mark"></span></div>
+<div class="bar"><button id="play">播放</button><button id="again">重看</button><input id="range" aria-label="拖动招式进度" type="range" min="0" max="1000" value="0"><span id="time"></span><span id="speed" class="small"></span>
+<button id="audio">开启声音</button><button id="full">全屏</button></div>
+<p id="note" class="small"></p>
+<details><summary>流畅档原图　·　1280 × 540</summary><div id="refs"></div>
+<p class="small">Godot 4.5.2　·　Iris Xe　·　R16 原版截图。上方为实机背景与游戏动作帧合成的交互试看，镜头、墨染和提示在本页演示。原图保留旧界面。</p></details>
+</main>
+<dialog id="dialog"><div class="row"><strong>试看改键</strong><button id="close">完成</button></div><div id="bindings"></div><p id="keyHelp" class="small">点选一项，再按键盘单键。仅在此页生效。</p><button id="reset">恢复默认</button></dialog>
+<script>
+'use strict';
+const D=/*DATA*/null;
+const $=id=>document.getElementById(id), tabs=[...document.querySelectorAll('nav button')];
+const scene=$('scene'),c=scene.getContext('2d'), art={},clamp=(x,m=0,n=1)=>Math.max(m,Math.min(n,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
+const paper='#fff1d3',ink='#14221f',red='#992f21',gold='#e2bd82',brush='brush,KaiTi,serif',serif='"KaiTi","STKaiti","Microsoft YaHei",serif';
+const standard={...D.keys,review:'H',swap:'[',next:']'}, names={review:'重看残影',attack_alt:'出剑',art:'退亦有方',parry:'卸势',dash:'闪避',taiji:'太极',flight:'踏浪',ultimate:'开阵',interact:'处决',ride:'御剑',guard:'格挡'};
+let keys={...standard};
+const manual=['combo','shield','ground','counter','parry','guard','reflect','finish','trio','pass','array','chase','array'];
+const list=[D.course,['parry','evade','reflect','guard'],['trio','single'],manual];
+const roots=['trio','parry','trio','combo'],studies=['残影示范','墨染时停','以声代字','剑谱残页'];
+const labels={blade:'换剑',parry:'卸势',evade:'闪避',reflect:'回送',trio:'三刃',folio:'剑谱'};
+const replies={blade:'试',shield:'护',guard:'守',parry:'卸',evade:'闪',reflect:'还',finish:'破',ride:'御',single:'引',trio:'归',pass:'掠',array:'合'};
+let tab=0,row=0,id,take,t=0,end=0,start=0,run=false,compare=false,following=true,manualInput=false,waiting=false,ghost=false,mode=0,muted=true,last=0,focus=0,wash=0,beats=[],resolved=new Set(),seen=new Set(),ptr=0,loading=true;
+const isFull=()=>!compare&&mode===0, hints=()=>!compare&&mode!==2;
+function buffer(w,h){const b=document.createElement('canvas');b.width=w;b.height=h;return b}
+const actor=buffer(1280,540),ac=actor.getContext('2d'), grays={};
+function grade(im,kind){
+ const b=buffer(im.width,im.height),x=b.getContext('2d');x.drawImage(im,0,0);
+ const pic=x.getImageData(0,0,b.width,b.height),p=pic.data;
+ for(let i=0;i<p.length;i+=4){
+  if(!p[i+3])continue;
+  const y=(p[i]*.26+p[i+1]*.61+p[i+2]*.13);
+  if(kind==='ghost'){p[i]=10+y*.73;p[i+1]=30+y*.83;p[i+2]=32+y*.76}
+  else if(kind==='gold'){p[i]=242;p[i+1]=190+y*.2;p[i+2]=106+y*.25}
+  else {p[i]=19+y*.84;p[i+1]=25+y*.82;p[i+2]=24+y*.76}
+ }
+ x.putImageData(pic,0,0);return b
+}
+const frameAt=(f,ms)=>{let l=0,r=f.length;while(l+1<r){const m=(l+r)>>1;if(f[m][0]<=ms)l=m;else r=m}return f[l]};
+function blit(x,h,atlas){
+ const [n,flip,px,py]=h;
+ x.save();x.translate(px/10,py/10);x.scale(flip?-1:1,1);x.imageSmoothingEnabled=false;
+ x.drawImage(atlas,n%16*128,(n>>4)*128,128,128,-64,-93,128,128);x.restore()
+}
+function steel(x,b,i,style,type){
+ if(!b.length)return;
+ const w=Math.hypot(b[2],b[3])/10;
+ x.save();x.translate(b[0]/10,b[1]/10);x.rotate(Math.atan2(b[3],b[2]));
+ if(i===0||i===4){
+  const h=w*(i===4?.107:.266);if(i===4)x.globalAlpha*=b[4]/180;
+  x.drawImage(art[type+'steel'],0,style*48,192,48,-w/2,-h/2,w,h)
+ }else{
+  const image=art[type+'spirits'],sw=image.width/8,sh=image.height/9;
+  x.drawImage(image,((Math.floor(t/128)%4)+(b[4]>1?4:0))*sw,(style*3+i-1)*sh,sw,sh,-w*2/3,-w*.25,w*4/3,w*.50)
+ }
+ x.restore()
+}
+function foot(x,px,py,a=1){
+ x.save();x.globalAlpha*=a;let g=x.createRadialGradient(px,py,0,px,py,28);g.addColorStop(0,'#100f0ce0');g.addColorStop(1,'#100f0c00');
+ x.translate(px,py);x.scale(1,.24);x.translate(-px,-py);x.fillStyle=g;x.fillRect(px-28,py-28,56,56);x.restore()
+}
+function hero(x,f,type='',trace=false){
+ const blades=f[3],s=f[10];
+ if(trace)foot(x,f[1][2]/10,(f[1][3]+f[6])/10,f[6]? .49:.89);
+ if(tab!==3)for(const v of f[9])steel(x,v,4,s,type);
+ blades.forEach((b,i)=>{if(!(b[4]&1))steel(x,b,i,s,type)});
+ blit(x,f[1],art[type+'sheet']);
+ blades.forEach((b,i)=>{if(b[4]&1)steel(x,b,i,s,type)})
+}
+function txt(x,s,px,py,size,col,font=serif){
+ x.save();x.font=size+'px '+font;x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';x.fillText(s,px,py);x.restore()
+}
+function printKey(px,py,key,k=1,tail=''){
+ c.save();c.translate(px,py);c.scale(k,k);c.rotate(-.045);
+ const w=Math.max(43,20+key.length*13);
+ c.fillStyle=red;c.beginPath();c.moveTo(-w/2+2,-21);c.lineTo(w/2,-22);c.lineTo(w/2-1,20);c.lineTo(-w/2,21);c.closePath();c.fill();
+ c.save();c.globalAlpha=.18;c.drawImage(art.chop,-w/2,-21,w,42);c.restore();
+ c.strokeStyle=paper;c.lineWidth=1.1;c.strokeRect(-w/2+3.7,-17.6,w-7.4,35.2);
+ txt(c,key,0,-.5,key.length>3?20:25,paper,key.length===1?'Georgia,serif':serif);
+ if(tail){c.shadowColor=ink;c.shadowBlur=5;txt(c,tail,0,37,19,paper,brush)}
+ c.restore()
+}
+function pulse(f){
+ if(!hints()||take.draw<0)return;
+ take.order.forEach((slot,n)=>{
+  const dt=(t-take.draw-D.edges[n]*1000)/D.rate;
+  if(dt<0||dt>300||(id==='single'&&n))return;
+  const b=f[3][slot+1];if(!b)return;
+  c.save();c.globalAlpha*=1-ease(dt/300);
+  steel(c,b,slot+1,0,'bright');
+  if(isFull()){
+   const x=b[0]/10,y=b[1]/10,[u,v]=f[12].map(a=>a/10);
+   c.strokeStyle=gold;c.lineWidth=.96;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+u)/2,(y+v)/2-6,u,v);c.stroke()
+  }
+  c.restore()
+ })
+}
+function spirit(f,x,y,scale){
+ ac.clearRect(0,0,1280,540);
+ ac.save();ac.translate(x,y);ac.scale(scale,scale);hero(ac,f,'mist',true);ac.restore();
+ c.save();c.globalAlpha*=.32;c.filter='blur(2px)';c.drawImage(actor,0,0);c.restore();
+ c.save();c.globalAlpha*=.78;c.drawImage(actor,0,0);c.restore()
+}
+function signal(f){
+ const kind=f[8],enemy=f[2],x=enemy[2]/10,y=enemy[3]/10;
+ foot(c,x,y);blit(c,enemy,art.sheet);
+ if(wash>0){c.save();c.globalAlpha=wash;blit(c,enemy,art.ash);c.restore()}
+ if(kind>=0){
+  const [u,v,a,b]=f[11].map(n=>n/10);
+  const col=[paper,'#cf3724',gold,'#92babb'][kind];
+  c.save();c.globalAlpha=clamp(1-(take.slow-t)/300);
+  c.strokeStyle=col;c.lineWidth=2.4;c.beginPath();c.moveTo(u,v);c.lineTo(a,b);c.stroke();
+  c.strokeStyle=paper;c.lineWidth=.65;c.stroke();
+  c.translate(a,b);c.rotate(-.3);c.beginPath();
+  for(let j=0;j<8;j++){
+   const r=[8,1.5,6,1.5][j%4];c.lineTo(r*Math.cos(j*Math.PI/4),r*Math.sin(j*Math.PI/4))
+  }
+  c.fillStyle=col;c.fill();c.restore()
+ }
+ for(const v of f[7]){
+  c.save();c.translate(v[0]/10,v[1]/10);c.scale(v[2]?1:-1,1);
+  c.fillStyle='#a4cbc9';c.beginPath();c.moveTo(18,-17);c.quadraticCurveTo(-37,0,17,19);c.quadraticCurveTo(-26,0,18,-17);c.fill();
+  c.strokeStyle=paper;c.lineWidth=1;c.beginPath();c.moveTo(7,-15);c.quadraticCurveTo(-36,0,7,15);c.stroke();c.restore()
+ }
+}
+function readout(){
+ if(tab===3)return;
+ const f=frameAt(take.frames,t),idle=take.frames[0],p=ghost?idle:f;
+ const sky=D.course.indexOf(id)>6,plate=sky?'plate-cliff':'plate-ridge';
+ const reach=idle[2][2]/10,small=reach<100;
+ const x=640-reach*.73,y=316,unit=1.53;
+ const follow=following&&isFull()?focus:0;
+ const factor=1+ease(follow)*(small?.77:.45);
+ const drift=clamp(p[1][2]/10,-55,reach+10);
+ const targetX=x+unit*(reach*.41+drift*.52)-(ghost?70:0),targetY=y-49-clamp(p[6]/10,0,45)*.51+(ghost?9:0);
+ const k=run?1-Math.exp(-delta/160):1;
+ lensX+=k*(targetX-lensX);lensY+=k*(targetY-lensY);
+ c.save();
+ c.translate(640,270);c.scale(factor,factor);
+ c.translate(-640-ease(follow)*clamp(lensX-640,-178,178),-270-ease(follow)*(lensY-270));
+ c.drawImage(art[plate],0,0);
+ if(wash>.002){c.save();c.globalAlpha=ease(wash);c.drawImage(grays[plate],0,0);c.restore()}
+ c.save();c.translate(x,y);c.scale(unit,unit);
+ signal(p);
+ hero(c,p,'',true);
+ if(!ghost)pulse(p);
+ c.restore();
+ if(ghost&&isFull()){
+  c.save();c.globalAlpha=(.45+.55*ease(t/200))*ease((end-t)/210);
+  spirit(f,x-154,y+72,unit);c.restore()
+ }
+ const pos=c.getTransform().transformPoint(new DOMPoint(x+unit*p[1][2]/10,y+unit*p[1][3]/10));
+ c.restore();
+ const hx=pos.x/1.2,hy=pos.y/1.2;
+ const curr=beatAt();
+ if(hints()&&!ghost&&curr){
+  const ox=clamp(hx-(sky?112:65)*factor,66,1180),oy=clamp(hy-48*factor,57,466);
+  if(curr.key==='swap'){
+   printKey(ox-43,oy,keys.swap,1,'上一把');printKey(ox+34,oy,keys.next,1,'下一把')
+  }else{
+   const hold=curr.verb==='松开'&&t<take.draw+D.edges[id==='trio'?2:0]*1000;
+   printKey(ox,oy,keys[curr.key],1.10,hold?'按住':curr.verb)
+  }
+ }
+ if(!ghost&&isFull()&&t>=take.done){
+  const a=ease((t-take.done)/105);
+  c.save();c.globalAlpha=clamp((end-t)/190)*a;
+  c.translate(hx-72,hy-57);c.rotate(-.09);c.scale(1.32-.32*a,1.32-.32*a);
+  c.drawImage(art.chop,-19,-19,38,38);
+  c.shadowColor=ink;c.shadowBlur=4;txt(c,replies[id],-42,1,33,paper,brush);c.restore()
+ }
+}
+const rowY=i=>62.7+30.33*i;
+function book(){
+ c.drawImage(art.folio,0,0);
+ // Replace the original key column with labels from the same binding table as the live prompts.
+ for(let i=0;i<D.moves.length;i++){
+  const [,ids,note]=D.moves[i],y=rowY(i);
+  const replace=ids.some(k=>keys[k]!==standard[k]);
+  if(replace){
+   c.drawImage(art.folio,489,210,16,24,545,y-12,143,24);
+   ids.forEach((key,j)=>{
+    const text=keys[key],w=Math.max(22,text.length*10+10),px=613+(ids.length===1?0:j?32:-32);
+    c.fillStyle=paper;c.fillRect(px-w/2,y-11,w,22);txt(c,text,px,y,15,ink)
+   })
+  }
+  if(Object.keys(keys).some(k=>keys[k]!==standard[k]&&note.includes('{'+k+'}'))){
+   c.drawImage(art.folio,489,210,16,24,699,y-12,443,24);
+   c.save();c.font='14px '+serif;c.fillStyle='#38281f';c.fillText(note.replace(/{(\w+)}/g,(_,k)=>keys[k]),702,y+5,440);c.restore()
+  }
+ }
+ if(!isFull())return;
+ const y=rowY(row);
+ c.fillStyle='#992f2119';c.fillRect(416,y-14,687,28);
+ c.fillStyle=red;c.beginPath();c.arc(420,y,3.5,0,Math.PI*2);c.fill();
+ const f=frameAt(take.frames,t);
+ const at=clamp(y+25,94,432),s=1.01;
+ c.save();c.beginPath();c.rect(1110,0,170,472);c.clip();
+ c.translate(1190- f[1][2]*s/10,at+f[6]*.045);c.scale(s,s);hero(c,f,'',true);c.restore()
+}
+function draw(){
+ if(loading)return;
+ c.setTransform(1.2,0,0,1.2,0,0);
+ c.clearRect(0,0,1280,540);
+ if(tab===3)book();else readout();
+ $('range').value=1000*(t-start)/(end-start);
+ $('time').textContent=((t-start)/1000).toFixed(2)+' / '+((end-start)/1000).toFixed(2);
+ $('play').textContent=run?'暂停':'播放';
+ $('speed').textContent=waiting?'待出招':rate()===D.rate?'× 0.24':'× 1';
+ $('mark').textContent=compare?'原景':''
+}
+// All positions and sound cues share a battle-time cursor. Never run a wall-clock audio timer.
+let ctx,voices=[],sounds={},delta=16,lensX=640,lensY=270;
+async function enable(){
+ if(!ctx){
+  ctx=new AudioContext();
+  for(const [name,src] of Object.entries(D.audio)){
+   const a=Uint8Array.from(atob(src.split(',')[1]),z=>z.charCodeAt(0));
+   sounds[name]=ctx.decodeAudioData(a.buffer)
+  }
+ }
+ await ctx.resume()
+}
+function silence(){for(const s of voices)s.stop();voices=[]}
+function syncAudio(){
+ if(!ctx||!run||muted||waiting||ghost||tab===3)return;
+ for(const [ms,name,db,offset=0] of take.sounds){
+  if(ms<=ptr||ms>t)continue;
+  const k=take;
+  sounds[name].then(b=>{
+   if(!run||muted||k!==take||waiting||ghost||t<ms||t-ms>=b.duration*1000)return;
+   const src=ctx.createBufferSource(),gain=ctx.createGain();
+   gain.gain.value=10**(db/20);src.buffer=b;src.playbackRate.value=rate();
+   src.connect(gain).connect(ctx.destination);src.start(0,(offset+t-ms)/1000);src.wind=offset>0;voices.push(src);
+   src.onended=()=>{voices=voices.filter(s=>s!==src)}
+  })
+ }
+ ptr=t;
+ for(const s of voices){
+  if(s.wind&&take.draw>0&&t>beats.at(-1).to)s.stop();
+  else if(s.playbackRate.value!==rate())s.playbackRate.value=rate()
+ }
+}
+function beatAt(){return beats.find(b=>!resolved.has(b)&&t>=b.from&&t<=b.to)}
+function rate(){return ghost||tab===3||!beatAt()?1:D.rate}
+function plan(){
+ const map={blade:[[300,'swap'],[767,'attack_alt']],shield:[[300,'art']],finish:[[300,'attack_alt'],[1017,'interact']],
+  ride:[[300,'ride'],[1533,'ride']],single:[[300,'ride'],[967,'attack_alt','按住'],[1567,'attack_alt','松开']],
+  trio:[[300,'ride'],[933,'art'],[1117,'attack_alt','按住'],[3100,'attack_alt','松开']],
+  pass:[[300,'flight']],array:[[300,'ultimate'],[1600,'flight'],[2317,'ultimate']]};
+ const defend={parry:'parry',guard:'guard',evade:'dash',reflect:'taiji'};
+ if(tab===3)return [];
+ const steps=map[id]||[[take.actions[0][0],defend[id],id==='guard'?'按住':'']];
+ return steps.map(([to,key,verb=''],i)=>{
+  let from=Math.max(i?steps[i-1][0]+28:0,to-250);
+  if(verb==='松开')from=steps[i-1][0]+1;
+  if(defend[id])from=take.slow;
+  return {from,to,key,verb}
+ })
+}
+function update(dt){
+ if(!run||loading)return;
+ delta=dt;
+ if(!waiting){
+  const cur=beatAt();
+  let dest=t+dt*rate();
+  if(!cur&&!ghost){const next=beats.find(b=>!resolved.has(b)&&b.from>t);if(next)dest=Math.min(dest,next.from)}
+  if(!ghost&&manualInput&&cur&&dest>=cur.to){
+   t=cur.to;waiting=true;silence()
+  }else t=Math.min(end,dest)
+ }
+ const on=beatAt()&&!ghost;
+ const shade=on&&isFull()?1:0;
+ wash=clamp(wash+(shade?dt/150:-dt/200));
+ const engaged=tab!==3&&(ghost||t>=Math.max(0,(beats[0]?.from||0)-450)&&t<take.done);
+ focus=clamp(focus+(engaged?dt/570:-dt/670));
+ syncAudio();
+ if(t>=end&&!waiting){
+  if(ghost){ghost=false;seen.add(id);resetTime()}
+  else if(tab===3){resetTime()}
+  else {run=false;silence()}
+ }
+ draw()
+}
+function resetTime(){silence();waiting=false;ptr=-1;resolved.clear();t=start;wash=0;last=performance.now()}
+function frame(now){
+ const dt=clamp(now-last,0,65);last=now;update(dt);requestAnimationFrame(frame)
+}
+function replay(demo=false){
+ ghost=tab!==3&&demo&&isFull();resetTime();run=true;draw()
+}
+function toggle(b,value){$(b).setAttribute('aria-pressed',String(value))}
+function status(){
+ const third=tab===3;
+ $('camera').disabled=!isFull();
+ $('camera').style.opacity=isFull()?1:.48;
+ $('try').hidden=third;$('camera').hidden=third;$('audio').hidden=third;
+ $('who').textContent=third?'剑谱':D.course.indexOf(id)>6?'闻砚 · 听潮坪':'沈霜 · 试剑坪';
+ $('again').textContent=tab===0&&isFull()?'重看 '+keys.review:'重播';
+ $('note').textContent=third?'左右键选招，也可把鼠标移到任一行。上下键留给换页。':
+  manualInput?(hints()?'按键印试招，或轻点画面。试看会在操作点等你，出剑键按住蓄力，听鸣后松手。':'提示已隐藏。轻点画面可继续试招，或切回完整提示。'):
+  [isFull()?'按本招用键跳过示范，按 '+keys.review+' 重看。选择「亲手试招」跟着键印练习。':'此档不播残影。可切回完整提示查看示范。',
+   '看剑尖，也看肩头。切换「镜头跟进」对比远近两种构图。',
+   id==='trio'?'闻砚　「第二声，放。」　三刃依次亮起，原声两响。':'闻砚　「一声即放。」'][tab];
+ $('compare').textContent=compare?'返回试看':'原景对照';
+ $('audio').textContent=muted?'开启声音':'关闭声音';
+ toggle('compare',compare);toggle('camera',following);toggle('try',manualInput);
+ $('form').selectedIndex=row;tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===tab)))
+}
+function choose(n,autoplay=true){
+ row=(n+list[tab].length)%list[tab].length;id=list[tab][row];take=D.takes[id];
+ start=tab===3&&row===12?2317:tab===3&&row===11?1167:0;
+ end=tab===3&&row===10?1500:take.frames.at(-1)[0];
+ beats=plan();focus=0;resetTime();
+ ghost=tab===0&&isFull()&&!seen.has(id);
+ run=autoplay;status();draw()
+}
+function section(i){
+ tab=i;compare=false;manualInput=false;$('form').replaceChildren();
+ list[i].forEach((v,j)=>$('form').add(new Option(i===3?D.moves[j][0]:D.takes[v].title,j)));
+ choose(list[i].indexOf(roots[i]))
+}
+function jumpTo(ms){
+ t=clamp(ms,start,end);ptr=t-.01;resolved.clear();waiting=false;silence();
+ wash=isFull()&&!ghost&&beatAt()?1:0;
+ focus=tab!==3&&(ghost||t>=Math.max(0,(beats[0]?.from||0)-280)&&t<take.done)?1:0;
+ draw()
+}
+function togglePlay(){
+ if(run){run=false;silence()}
+ else if(t>=end)replay(false);
+ else{last=performance.now();run=true}
+ draw()
+}
+function accept(key,up=false){
+ if(tab===3)return;
+ if(key===keys.review&&!up&&isFull()){replay(true);return}
+ const matches=b=>key==='pointer'||keys[b.key]===key||(b.key==='swap'&&key===keys.next)||(b.key==='attack_alt'&&key===keys.attack)||(b.key==='parry'&&key===keys.guard)||(b.key==='taiji'&&key===keys.taiji_alt);
+ if(ghost){
+  if(!up&&beats.some(matches)){seen.add(id);replay(false)}
+  return
+ }
+ const b=beatAt();
+ if(!b||!matches(b)||!run)return;
+ if(b.verb==='松开'){
+  if(!up&&key!=='pointer')return;
+  if(t<take.draw+D.edges[id==='trio'?2:0]*1000){
+   jumpTo(beats.at(-2).from);return
+  }
+ }else if(up)return;
+ resolved.add(b);waiting=false;
+ t=b.to;last=performance.now();syncAudio();draw()
+}
+function soundOn(){
+ if(tab===3)return;
+ muted=false;enable();status()
+}
+tabs.forEach((b,i)=>b.onclick=()=>{section(i);if(i===2)soundOn()});
+$('prev').onclick=()=>choose(row-1);$('next').onclick=()=>choose(row+1);
+$('form').onchange=e=>choose(e.target.selectedIndex);
+$('quality').onchange=e=>{mode=e.target.selectedIndex;compare=false;choose(row)};
+$('try').onclick=()=>{manualInput=!manualInput;status();soundOn();replay(false)};
+$('again').onclick=()=>{replay(tab===0)};
+$('audio').onclick=()=>{if(!muted){muted=true;silence();status()}else{soundOn();replay(false)}};
+$('compare').onclick=()=>{compare=!compare;status();jumpTo(t)};
+$('camera').onclick=()=>{following=!following;status();draw()};
+$('play').onclick=togglePlay;
+$('range').oninput=e=>{run=false;jumpTo(start+(end-start)*Number(e.target.value)/1000)};
+$('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await scene.parentElement.requestFullscreen()};
+function pickRow(e){
+ if(tab!==3)return;
+ const r=scene.getBoundingClientRect(),x=(e.clientX-r.left)*1280/r.width,y=(e.clientY-r.top)*540/r.height;
+ const i=Math.round((y-rowY(0))/30.33);
+ if(x>404&&x<1130&&i>=0&&i<manual.length&&i!==row)choose(i)
+}
+scene.onpointermove=pickRow;
+scene.oncontextmenu=e=>e.preventDefault();
+scene.onpointerdown=e=>{
+ scene.focus({preventScroll:true});
+ if(tab===3){pickRow(e);return}
+ if(!run){togglePlay();return}
+ const cur=beatAt();
+ if(!ghost&&cur?.verb==='松开'&&e.button===0&&t<take.draw+D.edges[id==='trio'?2:0]*1000)return;
+ accept(e.button===2?'右键':'pointer')
+};
+scene.onpointerup=e=>{if(manualInput&&beatAt()?.verb==='松开'&&t>=take.draw+D.edges[id==='trio'?2:0]*1000)accept('pointer',true)};
+let capture='';
+function bindings(){
+ $('bindings').replaceChildren();
+ for(const [key,label] of Object.entries(names)){
+  const item=document.createElement('button');item.textContent=label;
+  const cap=document.createElement('kbd');cap.textContent=capture===key?'按键…':keys[key];item.append(cap);
+  item.onclick=()=>{capture=key;bindings()};$('bindings').append(item)
+ }
+}
+$('keys').onclick=()=>{run=false;silence();capture='';bindings();draw();$('dialog').showModal()};
+$('close').onclick=()=>$('dialog').close();
+$('dialog').onclose=()=>{capture='';status();draw()};
+$('reset').onclick=()=>{keys={...standard};capture='';bindings()};
+function keyboard(e){
+ const key=e.key===' '?'空格':e.key.length===1?e.key.toUpperCase():e.key;
+ if($('dialog').open){
+  if(!capture||e.type==='keyup'||e.key==='Escape')return;
+  e.preventDefault();
+  if(!/^[A-Z0-9]$/.test(key)&&!['空格','Shift'].includes(key)||Object.keys(keys).some(k=>k!==capture&&keys[k]===key)){
+   $('keyHelp').textContent='此键占用或不支持，请换一个字母或数字。';return
+  }
+  keys[capture]=key;capture='';bindings();$('keyHelp').textContent='已更新。仅在此页生效。';return
+ }
+ if(e.repeat||loading)return;
+ if(e.target.tagName==='SELECT'&&e.key.startsWith('Arrow')&&tab!==3)return;
+ if(['ArrowLeft','ArrowRight'].includes(key)){
+  if(e.type==='keydown')choose(row+(key==='ArrowLeft'?-1:1));
+  e.preventDefault();return
+ }
+ if(Object.values(keys).includes(key)){e.preventDefault();accept(key,e.type==='keyup')}
+}
+window.addEventListener('keydown',keyboard);window.addEventListener('keyup',keyboard);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){run=false;silence();draw()}});
+async function init(){
+ await Promise.all(Object.entries(D.art).map(async ([id,uri])=>{
+  const im=new Image();im.src=uri;await im.decode();art[id]=im
+ }));
+ for(const k of ['sheet','steel','spirits'])art['mist'+k]=grade(art[k],'ghost');
+ for(const k of ['plate-ridge','plate-cliff'])grays[k]=grade(art[k],'gray');
+ art.ash=grade(art.sheet,'gray');art.brightspirits=grade(art.spirits,'gold');
+ $('chop').src=D.art.chop;
+ for(const [code,title] of Object.entries(labels)){
+  const a=document.createElement('a');a.href='流畅档/'+title+'.png';a.target='_blank';a.rel='noopener';
+  const img=new Image();img.src=D.art[code];img.alt=title;a.append(img,title);$('refs').append(a)
+ }
+ await document.fonts.ready;loading=false;section(0);last=performance.now();requestAnimationFrame(frame)
+}
+init().catch(err=>{$('note').textContent=String(err);throw err})
+</script></html>
