@@ -382,7 +382,7 @@ func equip(index:int):
 	hero.equip(index)
 	_bind_outline()
 	for e in fx.echoes:
-		if e.body==hero and e.node.material_override.get_shader_parameter("trail") not in [hero.TINGMING,hero.WIND]:
+		if e.body==hero and e.node.material_override.get_shader_parameter("trail") not in [hero.TINGMING,hero.WIND,hero.CURRENTS]:
 			e.node.material_override.set_shader_parameter("equipment",index)
 	if fx.sheets:fx.sheets.brush.style=index
 

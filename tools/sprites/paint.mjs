@@ -456,6 +456,14 @@ export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)
     if(weapon){
       weapon.steel(k,l,hand,u,v);
       palm(hand,true);
+      if(d.smear){
+        // Two broken strokes behind the cutting edge, only on the passing cel.
+        for(const [j,a] of [.44,.81].entries()){
+          const turn=dir(d.blade+d.smear*a*(back?-1:1));
+          const end=add(hand,mul(turn,l-3-j*3));
+          motionInk.line(j?silver:ice,add(hand,mul(u,l-7)),mix(tip,end,.61),end);
+        }
+      }
       return;
     }
     if(d.smear){

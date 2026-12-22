@@ -6,6 +6,10 @@ const RIVAL=preload("res://assets/sprites/rival/frames.tres")
 const SOCKETS=preload("res://assets/sprites/armory/sockets.png")
 const ANCHORS=preload("res://assets/sprites/armory/sockets.tres")
 const TINGMING=preload("res://assets/sprites/tingming/tingming.png")
+const CURRENTS=preload("res://assets/sprites/r15/currents.png")
+const CURRENT_DATA=preload("res://assets/sprites/r15/currents.tres")
+static var exposures={}
+static var painted={}
 const WIND=preload("res://assets/sprites/hero/wind.png")
 const WIND_POINTS=preload("res://assets/sprites/hero/wind.tres")
 const WIND_CLIPS=[&"soar",&"float",&"glide",&"mount"]
@@ -43,6 +47,33 @@ static var _recover_at:PackedFloat32Array
 
 # Each cel already contains both hands and a weapon. Keep the original
 # equipment overlay for travel, other attacks and the separate rival.
+func _mount_cels(marks:Dictionary,sheet:Texture2D,data:Resource,styles:int):
+	var points:PackedInt32Array=data.get_meta("points")
+	var clips:Dictionary=data.get_meta("clips")
+	for key in clips:
+		var first=int(clips[key][0])
+		var stamps=PackedInt32Array(clips[key][1])
+		var ids=[]
+		exposures[key]=stamps
+		for row in 3*styles:
+			var id=StringName("cel_%s_%d"%[key,row])
+			ids.append(id)
+			_mounted.add_animation(id)
+			var start=first+row*stamps.size()
+			marks[id]=points.slice(start*MARK_STRIDE,(start+stamps.size())*MARK_STRIDE)
+			for j in stamps.size():
+				var n=start+j
+				var cel=AtlasTexture.new()
+				cel.atlas=sheet
+				cel.region=Rect2((n%32)*128,(n>>5)*128,128,128)
+				_mounted.add_frame(id,cel)
+		painted["cel_"+key]=ids
+
+func exposure(key:String,t:float,face:int):
+	var stamps:PackedInt32Array=exposures[key]
+	var index=stamps.bsearch(floori(maxf(t,0.)*1000.+.001),false)-1
+	_select(StringName("cel_"+key),index,face)
+
 func _mount_stance(marks:Dictionary):
 	var points:PackedInt32Array=STANCE.get_meta("points")
 	var clips:Dictionary=STANCE.get_meta("clips")
@@ -93,6 +124,7 @@ func _with_sky()->SpriteFrames:
 			cel.region=Rect2(i*128,row*128,128,128)
 			_mounted.add_frame(id,cel)
 	_mount_stance(marks)
+	_mount_cels(marks,CURRENTS,CURRENT_DATA,3)
 	_mounted.set_meta("marks",marks)
 	return _mounted
 
@@ -132,12 +164,15 @@ func _mark(i:int)->Vector2:
 
 func _select(key:StringName,which:int,face:int):
 	var style=equipment if equipment>=0 and _stance_ids.has(key) else -1
+	if painted.has(key):style=maxi(equipment,0) if painted[key].size()>3 else 0
 	if look==face and clip==key and frame==which and _pose_style==style:return
 	if clip!=key or look!=face or _pose_style!=style:
 		clip=key
 		look=face
 		_pose_style=style
-		animation=_stance_ids[key][4*style+face] if style>=0 else StringName(String(key)+FACES[face])
+		if painted.has(key):animation=painted[key][3*style+(1 if face==3 else face)]
+		elif style>=0:animation=_stance_ids[key][4*style+face]
+		else:animation=StringName(String(key)+FACES[face])
 		_track=_marks[animation]
 		var sheet=sprite_frames.get_frame_texture(animation,0).atlas
 		if atlas!=sheet:
@@ -145,7 +180,7 @@ func _select(key:StringName,which:int,face:int):
 			grid=Vector2i(atlas.get_size())/(pivot.x*2)
 			material_override.set_shader_parameter("sprites",atlas)
 			bind_sword(material_override)
-	flip_h=face==3 and style<0
+	flip_h=face==3 and (style<0 or painted.has(key))
 	frame=which
 	var rect:Rect2=sprite_frames.get_frame_texture(animation,frame).region
 	var slot=rect.position/rect.size
@@ -249,19 +284,20 @@ func hero_pose(c):
 		_kneel(c.foe_time,face)
 		return
 	if c.flight.coda and c.flight.after<.37:
-		_select(&"divide",mini(11,floori((c.flight.BEAT.fall[0]+c.flight.after)*11.)),c._dir_index(c.facing))
+		exposure("divide",c.flight.BEAT.fall[0]+c.flight.after,c._dir_index(c.facing))
 		return
 	# On immediate actions an aim change must precede the contact drawing.
 	if c.state!="idle":face=c._dir_index(c.facing)
 	match c.state:
 		"flight":
-			match c.flight.move:
-				"pass":_select(&"vault",mini(4,floori(t*14.)),face)
-				"gather":_select(&"seal",mini(7,floori(t*9.2)),face)
-				"dive","plunge":_select(&"dive",mini(4,floori(t*15.)),face)
-				"cross","sweep":_select(&"cross",mini(4,floori(t*18.)),face)
-				"lift","reverse":_select(&"lift",mini(5,floori(t*14.)),face)
-				"fall":_select(&"divide",mini(11,floori(t*11.)),face)
+			var move=c.flight.move
+			var key={"pass":"vault","gather":"seal","plunge":"dive","sweep":"cross","reverse":"lift","fall":"divide"}.get(move,move)
+			# Air normals borrow the chase drawings with their contact and recovery pinned.
+			if move in c.flight.AIR:
+				var src=c.flight.BEAT[key]
+				var dst=c.flight.BEAT[move]
+				t=t*src[0]/dst[0] if t<dst[0] else remap(t,dst[0],dst[2],src[0],src[2])
+			exposure(key,t,face)
 		"swing","art":_select(FORMS[c.swing],mini(i,7),face)
 		"thrust":_select(&"thrust",mini(i,3),face)
 		"wave":

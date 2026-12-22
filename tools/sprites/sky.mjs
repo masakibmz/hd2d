@@ -83,9 +83,9 @@ export const SKY={
   ]
 };
 
-export function skyPose(key,i,face){
+export function skyPose(key,i,face,row=SKY[key][i]){
   const d=pose("draw",0,face,false);
-  const [x,y,s,h,a,b,c,e,u,v,l,r,pitch,twist,flow,sign]=SKY[key][i];
+  const [x,y,s,h,a,b,c,e,u,v,l,r,pitch,twist,flow,sign]=row;
   const side=face===1,back=face===2,mir=back?-1:1;
   const neck=side?x+s:Math.round((x+s)*.31);
   d.hip=[side?x:x*.41,y];
