@@ -33,6 +33,7 @@ var size=1.
 var active=false
 
 const RAIN=[.463,.562,.665]
+var escorts=[]
 var pupils=[]
 var pursuit=[]
 var return_lock=0.
@@ -55,6 +56,7 @@ func reset():
 	recall=0.
 	active=false
 	restore=false
+	escorts.clear()
 	pupils.clear()
 	pursuit.clear()
 	return_lock=0.
@@ -97,6 +99,7 @@ func update(a,dt):
 		a.equip(style)
 	if mode in ["rush","array"] and a.state!="flight":mode=""
 	if mode=="slip" and a.state!="dash":mode=""
+	if mode=="mantle" and a.state!="art":mode=""
 	if mode=="ward" and a.state!="guard":
 		relax(a)
 	if mode=="edict" and a.state!="wave":
@@ -113,7 +116,7 @@ func gate(a):
 
 func take(a,key):
 	if not a.ride_requested or not a.swords:return false
-	if key not in ["attack","guard","parry","dash","flight","ultimate"]:return false
+	if key not in ["attack","guard","parry","dash","flight","ultimate","art"]:return false
 	if a.flight.heart>0.:return false
 	if not active:
 		center=scabbard(a)
@@ -146,6 +149,14 @@ func take(a,key):
 	if key!="attack":a.intent.primary=0
 	if key not in ["flight","ultimate"]:a.intent.flight=false
 	match key:
+		"art":
+			# Use the same three contacts, ward grant and cancels as on foot.
+			mode="mantle"
+			escorts.clear()
+			for i in 3:
+				if escorts.size()>=a.swords.count:break
+				if not a.swords.blades[i].flight:escorts.append(i)
+			a._start_art()
 		"attack":
 			a._aim(5.7,true)
 			a.state="prime"
@@ -295,6 +306,7 @@ func pose(a,h):
 			if lead_out and caught:h.exposure("receive",t-CATCH[school],face)
 			elif release_early and t<.179:h.exposure("recut",t-.11,face)
 			else:h.exposure(CUT[school],t,face)
+		"mantle":h.mounted_gesture(a,"mantle%d"%a.art_step,t)
 		"summon":
 			if a.charge_limit==0:return false
 			if a.charge==0:h.mounted_gesture(a,"summon",t)
@@ -332,7 +344,7 @@ func place(a,seat,dir,length0):
 	leading=dir
 	size=length0
 	active=true
-	if mode in ["summon","edict"]:return
+	if mode in ["summon","edict","mantle"]:return
 	if recall>0.:
 		var u=smoothstep(0.,.21,recall)
 		if not restore:

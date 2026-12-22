@@ -926,6 +926,7 @@ func command(action:String,source=1):
 		_pose()
 		return
 	if action=="release":
+		if air.mode=="mantle":air.mode=""
 		if air.mode in ["summon","ward"]:air.cancel(self)
 		intent.reset()
 		holding=false
@@ -1043,10 +1044,7 @@ func _consume():
 			_dash()
 		"taiji":
 			_taiji()
-		"art":
-			art_cool=ART_COOLDOWN
-			_begin_art(0)
-			_glyph("退亦有方",_eye(pos))
+		"art":_start_art()
 		"attack":
 			_draw_sword()
 			if follow_window>0.:
@@ -1114,6 +1112,11 @@ func _light():
 		chain=(chain+1)%4 if combo_age<.82 else 0
 		_begin_form("swing",chain)
 
+func _start_art():
+	art_cool=ART_COOLDOWN
+	_begin_art(0)
+	_glyph("退亦有方",_eye(pos))
+
 func _begin_art(index:int):
 	art_step=index
 	_begin_form("art",ART_FORMS[index])
@@ -1130,7 +1133,7 @@ func _grant_shield():
 
 func _begin_form(act,kind):
 	_aim(WAVE_AIM if act=="wave" else 5.3 if act=="thrust" else 3.24,act!="swing")
-	if air.mode!="edict":_draw_sword()
+	if air.mode not in ["edict","mantle"]:_draw_sword()
 	holding=false
 	hold=0.
 	state=act
@@ -1139,7 +1142,7 @@ func _begin_form(act,kind):
 	whoosh_sent=false
 	busy=true
 	elapsed=0.
-	arc_height=0.
+	if air.mode!="mantle":arc_height=0.
 	speed*=.16
 	calm=0.
 	follow_window=0.
@@ -1221,7 +1224,7 @@ func riding():
 	return ride_requested or ride_height>0.
 
 func toggle_ride():
-	if air.mode in ["edict","rush","slip"] or air.lead_wave or air.return_lock>0.:
+	if air.mode in ["edict","rush","slip","mantle"] or air.lead_wave or air.return_lock>0.:
 		air.queued_space=not air.queued_space
 		return
 	if sit or busy or state!="idle" or flight.heart>0. or flight.coda or not swords:return
@@ -1331,6 +1334,11 @@ func _tick_form(dt):
 	var dir=_movement()
 	var duration=DURATION[swing]
 	if state=="wave":duration=maxf(duration,last_cut()+.185)
+	if air.mode=="mantle":
+		var age=art_step*ART_LINK+t
+		var settle_in=smoothstep(0.,.16,age)
+		var load=sin(PI*smoothstep(0.,gap+.095,t))
+		arc_height=lerpf(air.height,1.15+.07*sin(cycle*4.7),settle_in)-load*.07
 	if air.mode=="edict":
 		var settle=smoothstep(duration-.14,duration,t)
 		arc_height=lerpf(1.07+.022*sin(cycle*4.7),1.15+.07*sin(cycle*4.7),settle)
@@ -1378,7 +1386,7 @@ func _tick_form(dt):
 		if spill>0.:_tick_form(spill)
 		return
 	if t+.000001>=duration:
-		if air.mode=="edict":
+		if air.mode in ["edict","mantle"]:
 			air.mode=""
 			follow_through=-1.
 		elif state=="wave" and swords and charge_echo==3 and not ending():follow_through=0.

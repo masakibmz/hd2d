@@ -27,6 +27,9 @@ class Blade extends MeshInstance3D:
 	var seat=-1
 	var spread=0.
 	var draw_lift=0.
+	var ward_offset=Vector3.ZERO
+	var ward_angle=0.
+	var ward_mix=0.
 	var chase_from=Vector3.ZERO
 	var chasing=false
 	var angle=0.
@@ -155,6 +158,7 @@ func dock_all():
 		b.seat=-1
 		b.spread=0.
 		b.draw_lift=0.
+		b.ward_mix=0.
 		b.chasing=false
 		b.face=-1
 		b.pivot_time=1.
@@ -627,6 +631,48 @@ func _rain(actor,b:Blade,i:int,dt:float)->bool:
 	_wake(actor,b,v,.78*k,i)
 	return true
 
+# Three close cuts share the ground hit clock. This is only a visual
+# loan of idle spirits. Never replace a live projectile or grant the ward here.
+func _escort(actor,b:Blade,i:int,dt:float)->bool:
+	var slots=actor.air.escorts
+	var cut=-1
+	var delta=0.
+	if actor.air.mode=="mantle" and not slots.is_empty():
+		var age0=actor.art_step*actor.ART_LINK+actor.elapsed
+		for j in 3:
+			if slots[j%slots.size()]!=i:continue
+			var t=age0-j*actor.ART_LINK-actor.HIT[actor.ART_FORMS[j]]
+			if t>=(-.08334 if j==0 else -.124) and t<.124:
+				cut=j
+				delta=t
+				break
+	if cut>=0:
+		var u=smoothstep(-.08334 if cut==0 else -.124,0.,delta)
+		var v=smoothstep(0.,.124,delta)
+		var axis=Vector3(actor.facing.x,0.,actor.facing.y)
+		var side=axis.cross(Y)*[.58,-.75,.26][cut]
+		var target=axis*[1.48,1.56,1.8][cut]-Y*(actor.arc_height-.86)
+		var bend=side+UP*[.16,.43,1.06][cut]-VIEW*.48
+		var offset=b.offset.bezier_interpolate(b.offset+bend,target+bend,target,u)
+		if delta>0.:offset=target.bezier_interpolate(target+axis*.29-side,b.offset-side+UP*.42,b.offset,v)
+		var screen=actor.fx.ride_axis(actor.facing)
+		var angle=atan2(-screen.x,screen.dot(UP))+[.54,.02,-.96][cut]
+		b.ward_mix=u*(1.-v)
+		b.ward_angle=lerp_angle(b.angle,angle,b.ward_mix)
+		b.ward_offset=offset
+	elif b.ward_mix>0.:
+		# A parry, dodge or the buffered draw may interrupt the last arc.
+		var k=minf(1.,dt/maxf(.001,b.ward_mix*.124))
+		b.ward_mix*=1.-k
+		b.ward_offset=b.ward_offset.lerp(b.offset,k)
+		b.ward_angle=lerp_angle(b.ward_angle,b.angle,k)
+	if b.ward_mix<=0.:return false
+	var p=anchor+b.ward_offset
+	_place(b,p,b.ward_angle,b.length0,b.ward_mix,1.,i,b.ward_mix)
+	if dt>0.:_trace(b,p,.102)
+	_wake(actor,b,0.,.63*b.ward_mix,i)
+	return true
+
 func _rest(actor,b:Blade,i:int,dt:float):
 	var j=order.find(i)
 	var charging=actor.state=="charge"
@@ -638,6 +684,7 @@ func _rest(actor,b:Blade,i:int,dt:float):
 		_fly(actor,b,dt)
 		return
 	if b.seat<0 and _pass(actor,b,i,dt):return
+	if (actor.air.mode=="mantle" or b.ward_mix>0.) and _escort(actor,b,i,dt):return
 	if lit and not b.was_lit:b.pulse=1.
 	b.was_lit=lit
 	b.pulse=maxf(0.,b.pulse-dt*4.92)

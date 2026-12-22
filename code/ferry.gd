@@ -193,7 +193,7 @@ func _preview():
 			for arg in OS.get_cmdline_user_args():
 				if cast.swords and arg in ["--spirits=0","--spirits=1","--spirits=2","--spirits=3"]:
 					cast.swords.count=int(arg.trim_prefix("--spirits="))
-			ink.notice(prefs.text("空格御剑　点按 {attack_alt} 破阵，再点接第二剑　[ / ] 换剑"),5.)
+			ink.notice(prefs.text("空格御剑　{art} 起盾，连斩时按住 {attack_alt}，三刃亮齐后松手　[ / ] 换剑"),5.)
 		elif cast.flight.training and not listening:
 			ink.notice(prefs.text("{flight} 突进　{ultimate} 开阵　按住 {flight} 追斩，松手留势　再按 {ultimate} 收剑"),5.)
 		else:ink.notice(prefs.text("[ / ] 换剑　　按 {art} 起盾，长按 {attack_alt} 听到第二响松手出三刃。"),5.)
