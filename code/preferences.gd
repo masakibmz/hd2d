@@ -6,7 +6,7 @@ const PATH="user://settings.cfg"
 const DEFAULTS={
 	"weather":0,"day":0,"master":100,"music":100,"sfx":100,"ambient":100,
 	"developer":false,"dev_swords":true,
-	"fullscreen":false,"closeup":false,"shake":true,"fps":false,"assist":false,"mute":false
+	"fullscreen":false,"closeup":false,"shake":true,"fps":false,"guidance":0,"assist":false,"mute":false
 }
 const WEATHER=["晴昼","暮秋黄昏","烟雨","月夜"]
 const BINDINGS={
@@ -134,7 +134,7 @@ func set_value(id:String,v):
 		sky([0,1,0,2][i],i==2)
 		return
 	if id=="day":return
-	v=bool(v) if DEFAULTS[id] is bool else clampi(roundi(v),0,100)
+	v=bool(v) if DEFAULTS[id] is bool else clampi(roundi(v),0,2 if id=="guidance" else 100)
 	var wake=id=="master" and values.mute
 	if wake:values.mute=false
 	if not wake and values[id]==v:return
@@ -159,7 +159,7 @@ func restore(filename:String,legacy:Dictionary={}):
 				var field="developer_opt_in" if id=="developer" else id
 				var v=cfg.get_value("game",field,values[id])
 				if typeof(v)!=typeof(DEFAULTS[id]):continue
-				if v is int:v=clampi(v,0,3 if id=="weather" else 2 if id=="day" else 100)
+				if v is int:v=clampi(v,0,3 if id=="weather" else 2 if id in ["day","guidance"] else 100)
 				values[id]=v
 			if values.weather!=2:values.day=[0,1,0,2][values.weather]
 			# Bindings are a set. A bad file must never silently shadow another

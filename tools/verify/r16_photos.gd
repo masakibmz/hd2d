@@ -12,7 +12,11 @@ func _maps():
 		g._action("duel")
 		step(122)
 		match form:
-			"parry":step(121)
+			"parry":
+				for i in 300:
+					if g.cast.lesson.slow_now(g.cast):break
+					step(1)
+				step(9)
 			"finish":
 				tap(KEY_R)
 				step(41)
@@ -26,6 +30,12 @@ func _maps():
 				check(g.cast.charge==3,"full draw")
 		await shot("R16-"+form,true)
 		if form=="trio":key(KEY_R,false)
+
+	g.mount("cliff",Vector2(0.,2.6))
+	g.ink.open_folio(1)
+	g.ink._select_skill(8)
+	step(80)
+	await shot("R16-manual",true)
 
 func _swords():pass
 func _duel():pass

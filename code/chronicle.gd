@@ -72,6 +72,15 @@ var nav_heat=[1.,0.,0.,0.]
 var folio_page=0
 var chosen_item=0
 var chosen_skill=0
+var skill_start=0.
+
+func _skill_count():
+	return heads.moves.size()+(1+heads.flight.size() if progress.three_swords else 0)
+
+func _select_skill(i):
+	chosen_skill=posmod(i,_skill_count())
+	skill_start=clock
+	queue_redraw()
 var last_tap=-1.
 var leaf_lift=0.
 var old_view={}
@@ -498,7 +507,7 @@ func open_folio(leaf=0):
 	folio_page=leaf
 	manuscript=assets_held()
 	chosen_item=manuscript.size()-1
-	chosen_skill=0
+	_select_skill(0)
 	memo_age=30.
 	title_age=30.
 	leaf_lift=0.
@@ -533,6 +542,10 @@ func _folio_hit(click):
 		if tab_rect(i).has_point(mouse_pos):
 			_turn_page(i)
 			return
+	if folio_page==1 and mouse_pos.x>=618. and mouse_pos.x<1660.:
+		var learned=progress.three_swords
+		var i=roundi((mouse_pos.y-(94. if learned else 122.))/(45.5 if learned else 73.))
+		if i>=0 and i<_skill_count() and i!=chosen_skill:_select_skill(i)
 	if folio_page==0:
 		if click and chosen_item==0:
 			for i in heads.blades.size():
@@ -557,6 +570,7 @@ func _folio_input(key,mouse,action_id=""):
 	elif key in [KEY_LEFT,KEY_RIGHT] or action_id in ["left","right"] or mouse in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		var step=-1 if key==KEY_LEFT or action_id=="left" or mouse==MOUSE_BUTTON_WHEEL_UP else 1
 		if folio_page==0 and manuscript.size()>1:_select_entry(posmod(chosen_item+step,manuscript.size()))
+		elif folio_page==1 and mouse==MOUSE_BUTTON_NONE:_select_skill(chosen_skill+step)
 		else:_turn_page(posmod(folio_page+step,3))
 	return true
 

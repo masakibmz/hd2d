@@ -18,6 +18,7 @@ const CHOICES=[
 	["shake","屏幕震动","关","开"],
 	["fps","帧率显示","关","开"],
 	["assist","卸势判定辅助","标准","宽松（助战）"],
+	["guidance","授剑提示","完整","简略","关闭"],
 	["developer","开发者权限","关","开"],
 	["dev_swords","三剑","关","开"]
 ]
@@ -61,8 +62,12 @@ func settings_key_rect(id):
 func settings_slider_rect(i):
 	return Rect2(655.,227.+110.*i,380.,34.)
 
+func _choice_values(i):
+	return [0,1,2] if CHOICES[i][0]=="guidance" else [false,true]
+
 func settings_choice_rect(i,enabled):
-	return Rect2(1592. if enabled else 1385.,184.+62.*i,186.,56.)
+	if CHOICES[i][0]=="guidance":return Rect2(1385.+132.*int(enabled),184.+54.*i,130.,52.)
+	return Rect2(1592. if enabled else 1385.,184.+54.*i,186.,52.)
 
 func settings_open():
 	settings_blur()
@@ -176,7 +181,7 @@ func _settings_click():
 					_drag_level()
 					return
 			for i in CHOICES.size():
-				for enabled in [false,true]:
+				for enabled in _choice_values(i):
 					if settings_choice_rect(i,enabled).has_point(mouse_pos):
 						_setting_focus=LEVELS.size()+i
 						_choose(i,enabled)
@@ -219,7 +224,9 @@ func _settings_keyboard(key,shortcut):
 				elif enter and _setting_focus==0:_toggle_mute()
 			else:
 				var i=_setting_focus-LEVELS.size()
-				if dx:_choose(i,dx>0)
+				if CHOICES[i][0]=="guidance":
+					if dx or enter:_choose(i,posmod(prefs.values.guidance+(dx if dx else 1),3))
+				elif dx:_choose(i,dx>0)
 				elif enter:_choose(i,not prefs.values[CHOICES[i][0]])
 
 func settings_input(event):
@@ -506,7 +513,7 @@ func _sound_page(k):
 		var focused=not _setting_pointer and _setting_focus==i+LEVELS.size()
 		if focused:_cursor(Vector2(1193.,y),k,4.)
 		_tracked(row[1],1212.,y-1.,24,_alpha(CINNABAR if focused else BROWN,k),1.,SONG,false,0.)
-		for enabled in [false,true]:
+		for enabled in _choice_values(i):
 			var box=settings_choice_rect(i,enabled)
 			var c=box.get_center()
 			var hot_row=_setting_hover(box)

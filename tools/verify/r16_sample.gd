@@ -111,7 +111,7 @@ func record(form):
 				"array":tap(KEY_3)
 				"ground":key(KEY_R,true)
 				"counter":tap(KEY_SHIFT)
-		if slow>=0 and n==slow+18:
+		if slow>=0 and n==slow+4:
 			match form:
 				"guard":a.command("guard",2)
 				"parry":tap(KEY_E)
@@ -157,7 +157,7 @@ func record(form):
 			finish=n+48
 		if extra:finish={"combo":146,"ground":114,"chase":164,"counter":98}[form]
 		if finish>=0 and n>=finish:break
-		when+=(Kit.SLOW if a.lesson and a.lesson.slow_now(a) else 1.)/60.
+		when+=1./60.
 		a.tick(1./60.,true)
 	check(extra or done>0,"course "+form)
 	print("TAKE ",form," ",frames.size()," completed=",done," draw=",draw," order=",order," cues=",actions)
@@ -205,7 +205,7 @@ func _maps():
 			for j in 360:
 				if a.lesson.slow_now(a):break
 				step(1)
-			step(20)
+			step(8)
 		if sky:
 			tap(KEY_SPACE)
 			step(52)

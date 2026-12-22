@@ -217,19 +217,49 @@ func _inscription(data,k):
 		_mist(960.,y+55.,697.,63.,_alpha(SOOT,.67*a))
 		_tracked(_record_line(data),960.,y+53.,19,_alpha(IVORY,a),1.,SONG,true,.79)
 
-func _lesson(lesson,k):
-	var tone=GLAZE if lesson.passed else HONEY
-	if lesson.retry:tone=Color("ffb798")
-	var title="%s　·　%d / %d"%[lesson.title,lesson.step,lesson.total]
-	if lesson.passed:title="得要领　·　"+title
-	if lesson.retry:title="再试　·　"+title
-	var size=27
-	while size>16 and _length(lesson.detail,SONG,size,1.)>836.:size-=1
-	var w=maxf(490.,_length(lesson.detail,SONG,size,1.)+174.)
-	_mist(960.,712.,w*1.34,172.,_alpha(SOOT,.81*k))
-	_wash_strip(STROKE,Rect2(960.-w*.5,705.,w,61.),_alpha(SOOT,.8*k))
-	_tracked(title,960.,680.,24,_alpha(tone,k),2.,SONG,true,.96)
-	_tracked(lesson.detail,960.,733.,size,_alpha(HONEY if lesson.now else IVORY,k),1.,SONG,true,.92)
+const LESSON_SEALS=preload("res://assets/ui/lesson_seals.png")
+
+func _lesson(data,k):
+	var cue=data.lesson
+	if not cue.has("hand"):return
+	for point in cue.lights:
+		if cue.thread:draw_line(point,cue.hand,_alpha(HONEY,.83*k),1.6,true)
+		_mist(point.x,point.y,73.,46.,_alpha(HONEY,.7*k))
+		draw_circle(point,4.,_alpha(IVORY,k))
+	if cue["keys"].is_empty() and cue.mark=="":return
+	var body=data.player_at
+	var side=-1. if data.foe_at.x>=body.x else 1.
+	var anchor=body.clamp(Vector2(130.,145.),Vector2(1790.,631.))
+	var best=-INF
+	for offset in [Vector2(side*140.,-24.),Vector2(side*139.,86.),Vector2(-side*140.,-24.),Vector2(0.,-195.)]:
+		var p=body+offset
+		if not Rect2(130.,145.,1660.,486.).has_point(p):continue
+		var edge=Geometry2D.get_closest_point_to_segment(p,cue.hand,cue.tip)
+		var score=minf(123.,minf(p.distance_to(edge),p.distance_to(data.foe_at)))-offset.length()*.3
+		if score>best:
+			best=score
+			anchor=p
+	if cue.mark!="":
+		_seal(anchor.x-24.,anchor.y-24.,48.,k)
+		_txt(cue.mark,anchor.x,anchor.y,28,_alpha(IVORY,k),BRUSH,true)
+		return
+	var pulse=pow(maxf(0.,cos(cue.time*TAU)),6.)
+	for i in cue["keys"].size():
+		var p=anchor+Vector2((i-(cue["keys"].size()-1)*.5)*84.,0.)
+		var label=cue["keys"][i]
+		var strength=k if cue.now else .48*k
+		var radius=35.+(0. if cue.hold else pulse*4.)
+		var stamp=0 if label=="R" else 1 if label=="E" else 2
+		if cue.hold and cue.fill>0. and cue.fill<1.:p.y+=6.
+		var extent=Vector2(radius*1.88,radius*1.88)
+		if label.length()>1:extent.x*=minf(1.55,1.+label.length()*.1)
+		draw_texture_rect_region(LESSON_SEALS,Rect2(p-extent,extent*2.),Rect2(stamp*256,0,256,256),_alpha(Color.WHITE,strength))
+		if cue.hold and cue.fill>0.:
+			draw_arc(p,radius+10.,-PI*.5,TAU*cue.fill-PI*.5,72,_alpha(HONEY,strength),4.,true)
+		if stamp<2:continue
+		var size=42
+		while size>12 and _length(label,SONG,size,0.)>60.:size-=1
+		_txt(label,p.x,p.y,size,_alpha(IVORY,strength),SONG,true)
 
 func _duel(data,k):
 	if k<=.003:return
@@ -244,8 +274,7 @@ func _duel(data,k):
 	_blade_meter(data,733.-rise,k)
 	if data.has("lesson"):
 		if data.lesson.skills:_skills(data,699.-rise,k)
-		_special(data,k)
-		_lesson(data.lesson,k)
+		_lesson(data,k)
 		return
 	_skills(data,699.-rise,k)
 	_inscription(data,k)

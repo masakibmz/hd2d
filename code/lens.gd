@@ -191,7 +191,17 @@ var frame_distance=0.
 func _beat(t,a,b,c,d):
 	return smoothstep(a,b,t)*(1.-smoothstep(c,d,t))
 
+var lesson_focus=0.
+var lesson_rate=1.
+
 func action_shot(a,dt):
+	var teaching=a.lesson and a.prefs.values.guidance==0 and not photo
+	var cue=teaching and a.lesson.framing(a)
+	lesson_focus=move_toward(lesson_focus,float(cue),dt/(.15 if cue else .2))
+	lesson_rate=lerpf(1.,a.Lessons.SLOW,lesson_focus)
+	env.adjustment_enabled=lesson_focus>0.
+	env.adjustment_saturation=1.-lesson_focus*.68
+	env.adjustment_brightness=1.-lesson_focus*.09
 	var f=a.flight
 	var t=a.elapsed
 	wrist=0.
@@ -510,11 +520,14 @@ func tick(dt,p,snap=false,fighting=false,opponent=Vector2.ZERO):
 		var push_in=Input.is_key_pressed(KEY_EQUAL) or Input.is_key_pressed(KEY_PLUS) or Input.is_key_pressed(KEY_KP_ADD)
 		adjust((float(pull)-float(push_in))*dt*.39)
 		aperture=clampf(aperture+(float(Input.is_key_pressed(KEY_PERIOD))-float(Input.is_key_pressed(KEY_COMMA)))*dt*.65,.0,1.949)
-	var blend=1. if snap else 1.-exp(-dt*8.14)
+	var follow=dt*lesson_rate
+	if fighting and not photo:
+		dist*=1.-.23*lesson_focus
+	var blend=1. if snap else 1.-exp(-follow*8.14)
 	pan=pan.lerp(desired_pan,blend)
 	zoom=lerpf(zoom,key_zoom,blend)
 	distance=lerpf(distance,dist*zoom,blend)
-	target=target.lerp(dest,blend if snap or photo or chair else 1.-exp(-dt*11.5))
+	target=target.lerp(dest,blend if snap or photo or chair else 1.-exp(-follow*11.5))
 	aim=target+Vector3(pan.x,0,pan.y)
 	if L.map=="room":
 		var margin=maxf(1.181,10.82-distance*.61)

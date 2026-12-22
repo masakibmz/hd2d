@@ -196,6 +196,58 @@ func hint(a):
 			return "剑势六痕已满。按 {ultimate} 开阵。"
 	return ""
 
+func prompting(a):
+	if delay>0. or ready:return false
+	if form=="finish" and a.foe_move=="broken":return a.state!="execute"
+	if form=="guard":return true
+	if FEEDS.has(form):return slow_now(a)
+	return a.state not in ["execute","wave","swing","dash"] and (a.state!="art" or form=="trio")
+
+# Begin tracking the wind-up before the short input window opens.
+func framing(a):
+	if delay>0.:return false
+	if form in ["parry","evade","reflect"] and a.foe_move=="tell":
+		return a._windup()-a.foe_time<.59
+	return prompting(a)
+
+func action(a):
+	match form:
+		"blade":return "switch" if a.fx.style==initial_style else "attack_alt"
+		"shield":return "art"
+		"evade":return "dash"
+		"reflect":return "taiji"
+		"finish":return "interact" if a.foe_move=="broken" else "attack_alt"
+		"single","trio":
+			if not a.riding():return "ride"
+			if form=="trio" and stage==0 and a.state!="art":return "art"
+			return "attack_alt"
+		"pass":return "flight"
+		"array":return "flight" if stage==1 else "ultimate"
+	return form
+
 func ui(a):
-	return {"title":TITLES[form],"step":index+1,"total":course.size(),"detail":a.prefs.text(hint(a)),
-		"skills":form in ["shield","reflect","trio","pass","array"],"now":slow_now(a),"passed":passed,"retry":delay>0. and not passed}
+	var mode=a.prefs.values.guidance
+	var data={"skills":form in ["shield","reflect","trio","pass","array"],"keys":[],"lights":[],"mark":"","hold":false,"fill":0.,"time":timer}
+	if mode==2:return data
+	var cam=a.camera
+	var wrist=a.hero.steel_point(false,a.shadow_caster)
+	data.hand=cam.unproject_position(wrist)
+	data.tip=cam.unproject_position(a.hero.steel_point(true,a.shadow_caster))
+	if delay>0.:
+		if mode==0:data.mark="成" if passed else "试"
+		return data
+	var key=action(a)
+	if a.state in ["prime","charge"] and a.swords:
+		for i in mini(a.charge,3):
+			var blade=a.swords.blades[a.swords.order[i]]
+			data.lights.append(cam.unproject_position(blade.global_position))
+		data.thread=mode==0
+	if not prompting(a) and not FEEDS.has(form):return data
+	data["keys"]=["[","]"] if key=="switch" else [a.prefs.label(key)]
+	data.now=prompting(a)
+	data.hold=form=="guard" or (form in ["single","trio"] and key=="attack_alt")
+	if form=="guard" and a.holding:
+		data.fill=clampf(timer/(1.35+a._windup()),0.,1.)
+	elif data.hold:
+		data.fill=clampf(a._charge_value()/(3. if form=="trio" else 1.),0.,1.)
+	return data

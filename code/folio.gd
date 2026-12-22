@@ -142,6 +142,39 @@ func _belongings(index,k,o):
 		_txt(prefs.text("{left} / {right}    选物"),652.,742.,20,_alpha(PINE,.76*k),SONG,false,0.)
 	_txt("1   名剑      [  /  ]   换剑",1265.,742.,20,_alpha(PINE,.85*k),SONG,true,0.)
 
+const LESSON_CELS=preload("res://assets/ui/lesson_cels.png")
+const LESSON_STEEL=preload("res://assets/sprites/r15/steel.png")
+const LESSON_SPIRITS=preload("res://assets/sprites/tingming/lingjian.png")
+var replay=JSON.parse_string(FileAccess.get_file_as_string("res://data/剑谱演示.json"))
+
+func _manual_replay(at,k):
+	var track=replay.tracks[replay.moves[chosen_skill]]
+	var ms=fmod((clock-skill_start)*1000.,track[-1][0]+360.)
+	var frame=track[0]
+	for sample in track:
+		if sample[0]>ms:break
+		frame=sample
+	var cel=int(frame[1])
+	var feet=at-Vector2(0.,frame[3]*.065)
+	_mist(at.x,at.y,97.,17.,_alpha(SOOT,.4*k))
+	for layer in 2:
+		if layer==1:
+			draw_set_transform(feet,0.,Vector2(-1. if frame[2] else 1.,1.))
+			draw_texture_rect_region(LESSON_CELS,Rect2(-64,-93,128,128),Rect2(cel%16*128,(cel>>4)*128,128,128),_alpha(Color.WHITE,k))
+		for i in frame[5].size():
+			var blade=frame[5][i]
+			if blade.is_empty() or (int(blade[4])&1)!=layer:continue
+			var edge=Vector2(blade[2],blade[3])*.1
+			var width=edge.length()
+			draw_set_transform(feet+Vector2(blade[0],blade[1])*.1,edge.angle())
+			if i==0:
+				draw_texture_rect_region(LESSON_STEEL,Rect2(-width/2.,-width*.133,width,width*.266),Rect2(0,48*frame[4],192,48),_alpha(Color.WHITE,k))
+			else:
+				var cell=LESSON_SPIRITS.get_size()/Vector2(8,9)
+				var tile=Vector2(int(ms/128.)%4+(4 if blade[4]>1 else 0),frame[4]*3+i-1)
+				draw_texture_rect_region(LESSON_SPIRITS,Rect2(-width*2./3.,-width*.25,width*4./3.,width*.5),Rect2(tile*cell,cell),_alpha(Color.WHITE,k))
+	draw_set_transform(Vector2.ZERO)
+
 func _techniques(k,o):
 	var learned=progress.three_swords
 	var moves=heads.moves.duplicate()
@@ -152,6 +185,10 @@ func _techniques(k,o):
 		var row=moves[i]
 		var y=(94.+i*45.5 if learned else 122.+i*73.)+o
 		var brush=CINNABAR if i>heads.moves.size() else PINE
+		if i==chosen_skill and prefs.values.guidance==0:
+			_wash_strip(STROKE,Rect2(613.,y-20.,1020.,40.),_alpha(CINNABAR,.12*k))
+			_cursor(Vector2(628.,y),k,4.)
+			_manual_replay(Vector2(1750.,clampf(y+37.,194.,635.)),k)
 		_tracked(row[0],650.,y,25 if learned else 28,_alpha(brush,k),3.,SONG,false,0.)
 		var pair=row[1].size()==2
 		var left=prefs.label(row[1][0])
@@ -165,8 +202,10 @@ func _techniques(k,o):
 			_keycap(right,middle+22.+_cap_width(right,h)*.5,y,k,false,h)
 		var note=prefs.text(row[2])
 		var px=21 if learned else 23
-		while px>18 and _length(note,SONG,px,.6)>770.:px-=1
-		_tracked(note,1052.,y,px,_alpha(BROWN,k),.6,SONG,false,0.)
+		while px>18 and _length(note,SONG,px,.6)>590.:px-=1
+		var lines=_rows(note,px,590.,.6)
+		for n in lines.size():
+			_tracked(lines[n],1052.,y+(n-(lines.size()-1)*.5)*21.,px,_alpha(BROWN,k),.6,SONG,false,0.)
 	_tracked("真气盾",652.,701.+o,22,_alpha(CINNABAR,k),3.,SONG,false,0.)
 	_txt("护身三秒，可抵二十四点伤害。盾内起手，盾散后仍能蓄完这一剑。",773.,701.+o,20,_alpha(PINE,k*.86),SONG,false,0.)
 

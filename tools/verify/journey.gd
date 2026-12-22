@@ -162,6 +162,10 @@ func practice_course():
 		if not a.lesson or a.lesson.form!=form:
 			expect(false,"missing "+form)
 			return
+		var guidance=g.prefs.values.guidance
+		var cue=a.lesson.ui(a)
+		expect(cue["keys"].is_empty()==(guidance==2),"prompt mode "+form)
+		expect(a.lesson.delay==0. and not a.lesson.passed,"direct control "+form)
 		print("FORM ",form," ",a.lesson.hint(a))
 		match form:
 			"blade":
@@ -188,9 +192,14 @@ func practice_course():
 					expect(not a.lesson.passed and h.progress[name]==form,"miss retries only current lesson")
 					await_form(func():return a.lesson.delay<=0.)
 				await_form(func():return a.lesson.slow_now(a))
-				var before=a.foe_time
+				# The instructor can change state while the projectile travels.
+				if form=="parry":
+					expect(is_equal_approx(g.rig.lesson_rate,.24 if guidance==0 else 1.),"camera only")
+				var wave=a.waves.active[0] if form=="reflect" else null
+				var before=wave.age if wave else a.foe_time
 				step()
-				expect(a.foe_time-before<.006,"slow "+form)
+				var after=wave.age if wave else a.foe_time
+				expect(is_equal_approx(after-before,1./60.),"real-time "+form)
 				tap({"parry":KEY_E,"evade":KEY_SHIFT,"reflect":KEY_Q}[form])
 			"finish":
 				tap(KEY_R)
@@ -208,6 +217,10 @@ func practice_course():
 					await wait_sim(12)
 				emit(KEY_R,true)
 				await_form(func():return a.charge==(3 if form=="trio" else 1))
+				var charged=a.lesson.ui(a)
+				expect(a.notes==(2 if form=="trio" else 1),"charge notes "+form)
+				expect(charged.lights.size()==(0 if guidance==2 else a.charge),"lit swords "+form)
+				if guidance!=2:expect(charged.fill==1. and charged.thread==(guidance==0),"completed ring "+form)
 				emit(KEY_R,false)
 			"pass":tap(KEY_2)
 			"array":
@@ -223,6 +236,7 @@ func practice_course():
 		expect(g.read_save().progress[name]==h.progress[name],"durable form "+form)
 		await_form(func():return not a.lesson or a.lesson.form!=form)
 		await process_frame
+	expect(g.rig.lesson_focus==0. and g.rig.lesson_rate==1.,"restore camera and colour")
 	expect(h.progress[name]=="done" and a.duel and not a.lesson,"formal bout")
 	expect(a.hp==100. and a.enemy_hp==100. and a.posture==100. and a.qi==100. and a.shield==0. and a.art_cool==0. and a.cooldown==0.,"resources")
 	expect(a.slow==0. and a.pause_hit==0. and a.parries==0 and a.dodge_count==0 and a.execute_count==0 and a.scars==0 and a.match_age==0. and a.foe_step==0,"reset stats")

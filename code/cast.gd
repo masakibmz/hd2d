@@ -2098,7 +2098,6 @@ func tick(dt:float,active:bool):
 		var slowed=minf(sim,slow)
 		slow-=slowed
 		sim-=slowed*(1.-slow_rate)
-		if lesson and lesson.slow_now(self):sim*=Lessons.SLOW
 		intent.tick(sim)
 		glyph_age+=dt
 		focus=move_toward(focus,1. if state=="execute" else 0.,dt*(6.1 if state=="execute" else 3.33))

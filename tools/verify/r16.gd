@@ -8,6 +8,8 @@ func run():
 	g.set_process(false)
 	g.savefile=OS.get_environment("HDWORK").path_join("r16-travel.json")
 	var h=g.ink
+	var args=OS.get_cmdline_user_args()
+	g.prefs.set_value("guidance",2 if "--no-guide" in args else 1 if "--brief" in args else 0)
 	tap(KEY_ENTER)
 	await wait_sim(45)
 	expect(g.playing and not g.prefs.values.developer and not g.cast.swords,"fresh story")
@@ -19,6 +21,12 @@ func run():
 	h.progress.quest="q3_duel"
 	g._action("duel")
 	tap(KEY_BRACKETLEFT)
+	var key=InputEventKey.new()
+	key.keycode=KEY_J
+	expect(g.prefs.rebind("attack_alt",key)=="","bind sword")
+	var cue=g.cast.lesson.ui(g.cast)
+	expect(cue["keys"]==([] if g.prefs.values.guidance==2 else ["J"]),"live key stamp")
+	g.prefs.reset_keys()
 	tap(KEY_R)
 	await wait_sim(24)
 	expect(h.progress.shen_lesson=="shield","first checkpoint")
@@ -26,6 +34,17 @@ func run():
 	g._resume()
 	g._action("duel")
 	expect(g.cast.lesson and g.cast.lesson.form=="shield" and not h.progress.bamboo,"reload next form")
+	var legacy=g.read_save()
+	legacy.progress.bamboo=true
+	legacy.progress.three_swords=true
+	legacy.progress.cliff_rank="A"
+	for field in ["shen_lesson","wen_lesson","rubbing_read"]:legacy.progress.erase(field)
+	var old=FileAccess.open(g.savefile,FileAccess.WRITE)
+	old.store_string(JSON.stringify(legacy))
+	old.close()
+	g.playing=false
+	g._resume()
+	expect(h.progress.shen_lesson=="done" and h.progress.wen_lesson=="done" and h.progress.rubbing_read,"legacy course migration")
 	g._start()
 	await wait_sim(28)
 	expect(h.progress.shen_lesson=="" and not g.cast.lesson,"new journey resets lessons")
