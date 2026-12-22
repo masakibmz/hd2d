@@ -3,7 +3,7 @@ extends "res://tools/verify/r12.gd"
 # Positions in tenths of a native hero texel. Y down, Z toward the camera.
 const RIG=preload("res://code/returning_swords.gd")
 const ACTIONS={
-	"chain":104,"cut":67,"one":178,"two":185,"three":274,
+	"chain":104,"cut":67,"one":178,"two":185,"three":274,"aegis":298,
 	"evade":51,"guard":64,"rush":83,"array":82,"pass":75,
 	"gather":85,"chase":87,"fall":89,"mount":117,"pivot":104,"glide":69
 }
@@ -76,7 +76,10 @@ func play(key,k,d):
 	if key in ["fall","chase"]:
 		open_heart()
 		sim(.23)
-	if key in ["two","three"]:a._grant_shield()
+	if key in ["two","three"]:
+		tap(KEY_5)
+		sim(1.24)
+		check(a.riding() and a.shield>0. and a.state=="idle","earned mounted ward")
 	a.swords.pick_rng.seed=148+d+k*37
 	for n in ACTIONS[key]:
 		if n==6:
@@ -84,6 +87,7 @@ func play(key,k,d):
 				"chain","cut":tap(KEY_R)
 				"mount":tap(KEY_SPACE)
 				"one","two","three":key(KEY_R,true)
+				"aegis":tap(KEY_5)
 				"evade":tap(KEY_SHIFT)
 				"guard":a.command("guard")
 				"pass","rush":tap(KEY_2)
@@ -97,16 +101,18 @@ func play(key,k,d):
 		if key=="pivot":
 			if n==8:a.turn_toward(a.pos-dir)
 			if n==56:a.turn_toward(a.pos+dir)
+		if key=="aegis" and n==18:key(KEY_R,true)
 		if key=="chain" and n==18:tap(KEY_R)
 		if key=="guard" and n==36:a.command("guard_up")
 		if key=="chase" and n==57:key(KEY_2,false)
-		if n=={"one":77,"two":72,"three":137}.get(key,-1):key(KEY_R,false)
+		if n=={"one":77,"two":72,"three":137,"aegis":147}.get(key,-1):key(KEY_R,false)
 		a.tick(1./60.,true)
 		sample()
-		if key in ["one","two","three"]:
+		if key in ["one","two","three","aegis"]:
 			var feet=a.hero.feet
 			var slope=signf(dir.y)*3 if d%2 else 0.
 			check(feet[0].y==slope and feet[1].y==-slope and a.air.active and a.air.leading.dot(a.fx.ride_axis(dir))>.999,"mounted throughout "+key)
+	if key=="aegis":check(a.waves.emitted==3 and a.waves.recalled==3 and a.riding(),"5 into mounted triple")
 	if key=="chain":check(a.chain==1,"link")
 	if key in ["one","two","three"]:check(a.waves.emitted==["","one","two","three"].find(key),key)
 	if key=="array":check(a.air.chord==3,"array")
@@ -140,7 +146,7 @@ func run():
 	for k in 3:
 		for d in 8:
 			for key0 in ACTIONS:
-				if d%2 and key0 not in ["mount","pivot","glide","one","two","three"]:continue
+				if d%2 and key0 not in ["mount","pivot","glide","one","two","three","aegis"]:continue
 				book["%s_%d_%d"%[key0,k,d]]=play(key0,k,d)
 			print("TRACKS ",book.size()," failures=",failed)
 			await process_frame

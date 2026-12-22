@@ -32,7 +32,7 @@ footer{border-top:1px solid #7b8c7a69;padding:10px 0;justify-content:space-betwe
 <div class="bar"><button id="play">暂停</button><button id="prev">上帧</button><button id="next">下帧</button>
 <button id="cel">下一张原画</button><input type="range" min="0" value="0" id="line" aria-label="进度">
 <span id="stamp"></span><select id="rate" aria-label="速度"><option value="1">原速</option><option value=".5">半速</option><option value=".25">四分之一速</option><option value=".1">十分之一速</option></select></div>
-<p id="tip"></p>
+<p id="tip"></p><p><a href="离背对照.html">看残红单剑离背的实机慢放对照 →</a></p>
 <footer><span>空格播放或暂停　← → 逐帧　↑ ↓ 切换招式</span><span id="status"></span></footer>
 <small>按 60 Hz 战斗采样播放。独立画帧按实际出现的角色原画去重，包含起落及所选衔接，命中停顿计入时长。上图采用正投影，剑路为位置记录，省略了场景、镜头与材质光效。R14 对照只替换当时的人物选帧。</small>
 <section id="stills"><nav><h2>听潮坪 · 实机留影</h2><small>默认画质　1920 × 810</small><select id="shots" aria-label="实机截图"></select><button id="left">上一张</button><button id="right">下一张</button></nav>
@@ -47,9 +47,10 @@ const actions={
  mount:['起飞与收剑','空格起剑，再按空格。背后三把灵剑不离位。','ride'],
  glide:['加速与停剑','观察衣摆受风、两脚接触剑面和停步时的余势。','glide'],
  pivot:['转向与折返','两次反向输入。剑尖沿镜头投影转向，斜行两脚有前后深度。','bearingNE'],
- one:['悬剑凝气 · 一刃','无盾时随机引出一把背剑。双足不动，收指到胸前，再向前一点。','draw'],
- two:['悬剑凝气 · 二刃','有盾，第二刃亮后松手。先向斜上方送剑，再横过胸前，低指送出第二剑。','pair'],
- three:['悬剑凝气 · 三刃','满蓄时三把灵剑都已离背。连指两剑，再提诀过眉、沉腕压出第三剑。实剑始终承脚。','trio'],
+ aegis:['御剑 5 · 接三刃','按 5 后在连斩中按住左键或 R。第三击起盾，自动转入凝气。三刃齐亮后松手。','wardThird'],
+ one:['悬剑凝气 · 一刃','无盾时随机一剑顺着肩背抽起，越过头顶再落稳。起蓄 396 毫秒后可松手。','draw'],
+ two:['悬剑凝气 · 二刃','先在剑上按 5 起盾，再长按左键或 R。第二刃亮起后、第三刃亮起前松手。','pair'],
+ three:['悬剑凝气 · 三刃','御剑按 5，第三击起盾后继续按住左键或 R。三刃亮齐后松手，连点两剑再沉腕压出第三剑。','trio'],
  evade:['踏剑移形','闪避。人离剑，剑走外弧，回到双足下。','slip'],
  guard:['回剑护身','按住格挡再松开。这里演示未受击时的起落。','ward'],
  rush:['御剑 2 · 踏浪','实剑随人掠阵，背剑沿不同的弧线追斩。','rush'],
@@ -61,7 +62,7 @@ const actions={
 };
 const dirs=['东','东南','南','西南','西','西北','北','东北'];
 const old={cel_vault:['vault',14],cel_seal:['seal',9.2],cel_dive:['dive',15],cel_cross:['cross',18],cel_lift:['lift',14],cel_divide:['divide',11]};
-const phases={cut:'破阵',summon:'引剑',edict:'送剑',slip:'移形',ward:'护身',rush:'踏浪',array:'开阵',pass:'踏浪',gather:'开阵',swing:'第二段',fall:'开天',idle:'收势',dive:'俯冲',cross:'横掠',lift:'上挑'};
+const phases={mantle:'退亦有方',cut:'破阵',summon:'引剑',edict:'送剑',slip:'移形',ward:'护身',rush:'踏浪',array:'开阵',pass:'踏浪',gather:'开阵',swing:'第二段',fall:'开天',idle:'收势',dive:'俯冲',cross:'横掠',lift:'上挑'};
 const art={};
 let take=[],index=0,playing=true,compare=false,trails=true,scale=3,ox=0,oy=0,origin=0,clock=0,previous=0;
 const move=()=>$('move').value,school=()=>$('school').selectedIndex;
@@ -75,7 +76,7 @@ function cel(row){
  return [name,start+((face===3?1:face)+style*3)*n+f,face===3,key,f,n];
 }
 function load(reset=true){
- const key=move(),all=['pivot','glide','mount','one','two','three'].includes(key);
+ const key=move(),all=['pivot','glide','mount','one','two','three','aegis'].includes(key);
  let d=Number($('dir').value)||0;
  if(!all&&d%2)d=(d+7)%8;
  $('dir').replaceChildren(...dirs.flatMap((v,i)=>all||!(i%2)?[new Option(v,i)]:[]));$('dir').value=d;
@@ -140,7 +141,9 @@ function paint(){
  blades.forEach((v,i)=>{if(v[4]&1)blade(v,i)});ctx.restore();
  $('phase').textContent=(phases[data.states[r[3]]]||'行剑')+'　'+(num+1)+' / '+len;
  const lit=blades.slice(1).filter(v=>v[4]&2).length,flying=r[13]?.[1]??0;
- const location=['one','two','three'].includes(move())?'背负 '+(3-lit-flying)+'　悬剑 '+lit+'　飞行 '+flying:'';
+ const location=data.states[r[3]]==='mantle'?
+   ['第一击 · 引锋','第二击 · 横切',r[12]>=167?'第三击 · 真气盾':'第三击 · 蓄势'][Number(key.match(/mantle(\d)/)[1])]:
+   ['one','two','three','aegis'].includes(move())?'背负 '+(3-lit-flying)+'　悬剑 '+lit+'　飞行 '+flying:'';
  $('status').textContent='采样 '+(index+1)+' / '+take.length+'　·　'+(location||key.replace('cel_',''));
  $('line').value=index;$('stamp').textContent=(index/60).toFixed(3)+' / '+(take.length/60).toFixed(2)+' 秒'
 }
@@ -174,7 +177,7 @@ async function init(){
   const actions={' ':() =>setPlay(!playing),ArrowLeft:()=>seek(index-1),ArrowRight:()=>seek(index+1),ArrowUp:()=>rotate('move',-1),ArrowDown:()=>rotate('move',1)};
   if(actions[e.key]){e.preventDefault();actions[e.key]()}
  };
- $('move').value="three";$('dir').add(new Option("南",2));load();requestAnimationFrame(tick)
+ $('move').value="aegis";$('dir').add(new Option("东",0));load();requestAnimationFrame(tick)
 }
 init().catch(e=>{$('tip').textContent='图录加载失败　'+e.message;console.error(e)})
 </script></html>

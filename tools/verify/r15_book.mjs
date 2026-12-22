@@ -41,6 +41,8 @@ extra.forEach((v,i)=>sheet.blit(v,(i%32)*128,(i>>5)*128));
 sheet.save(join(work,'legacy.png'));
 art.legacy=png(join(work,'legacy.png'));
 const draws={
+ wardFirst:'闻砚 · 御剑起手',wardSecond:'闻砚 · 第二击',wardThird:'闻砚 · 第三击得盾',
+ wardDraw:'闻砚 · 盾下蓄满',wardRelease:'闻砚 · 三刃出击',wardHome:'闻砚 · 回锋归背',
  draw:'一刃 · 独悬',wave:'一刃 · 点指',pair:'二刃 · 并起',split:'二刃 · 分送',
  trio:'三刃 · 满蓄',press:'三刃 · 沉腕',home:'回锋归背',
  firstS:'南 · 第一刃',secondS:'南 · 第二刃',holdS:'南 · 三刃齐',holdE:'东 · 三刃齐',
@@ -57,7 +59,7 @@ for(const [code,label] of Object.entries(labels)){
  if(info.width!==1920||info.height!==810)throw Error(code);
  pics.push([code,label]);
 }
-if(Object.keys(json.takes).length!==264)throw Error('incomplete sampler');
+if(Object.keys(json.takes).length!==288)throw Error('incomplete sampler');
 const payload=JSON.stringify({...json,meta:{...legacy,...meta},art,pics});
 const page=readFileSync('tools/verify/r15_book.html','utf8').replace('/*BOOK*/null',()=>payload);
 writeFileSync(root+'/御剑图录.html',page);

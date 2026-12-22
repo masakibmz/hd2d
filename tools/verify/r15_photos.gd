@@ -48,7 +48,9 @@ func condensation():
 		a.turn_toward(a.pos+dir)
 		tap(KEY_SPACE)
 		step(55)
-		a._grant_shield()
+		tap(KEY_5)
+		step(150)
+		check(a.state=="idle" and a.shield>0. and a.riding(),"cast 5 on sword")
 		key(KEY_R,true)
 		step(75)
 		if d==2:await shot("firstS",true)
@@ -72,7 +74,10 @@ func condensation():
 		a.swords.pick_rng.seed=148
 		tap(KEY_SPACE)
 		step(58)
-		if n>1:a._grant_shield()
+		if n>1:
+			tap(KEY_5)
+			step(150)
+			check(a.shield>0. and a.riding(),"earn shield from the third cut")
 		key(KEY_R,true)
 		step([80,126,183][n-1])
 		check(a.charge==n and a.swords.blades.filter(func(b):return b.travel>.99).size()==n,"selected reserves")
@@ -90,12 +95,47 @@ func condensation():
 			check(a.swords.docked()==3 and a.riding(),"back on shoulders")
 			await shot("home",true)
 
+func duel_ward():
+	reset_at(FIELD,2)
+	a.start_duel()
+	tap(KEY_SPACE)
+	step(47)
+	tap(KEY_5)
+	step(12)
+	await shot("wardFirst",true)
+	step(11)
+	key(KEY_R,true)
+	step(19)
+	await shot("wardSecond",true)
+	step(41)
+	check(a.air.mode=="mantle" and a.shield>0. and a.riding(),"ward on third")
+	await shot("wardThird",true)
+	step(22)
+	check(a.air.mode=="summon" and a.charge_limit==3,"buffered attack")
+	for n in 240:
+		if a.charge==3:break
+		step(1)
+	step(20)
+	check(a.charge==3 and a.riding(),"charge under attack")
+	await shot("wardDraw",true)
+	key(KEY_R,false)
+	for n in 150:
+		if a.waves.emitted==3:break
+		step(1)
+	await shot("wardRelease",true)
+	step(170)
+	check(a.duel and a.waves.landed==3 and a.waves.recalled==3 and a.waves.back_hits==3,"three real contacts and returns")
+	await shot("wardHome",true)
+	print("LIVE WARD ",a.hp," ",a.enemy_hp," ",a.waves.landed," ",a.waves.back_hits)
+
 func strokes():
 	if OS.has_environment("HD_DEPARTURE"):
 		await departure()
 		return
 	await condensation()
-	if OS.has_environment("HD_GESTURES"):return
+	if OS.has_environment("HD_GESTURES"):
+		await duel_ward()
+		return
 	for k in 3:
 		reset_at(g.land.npcs.dummy-Vector2(3.4,0.),k)
 		tap(KEY_SPACE)
@@ -137,6 +177,7 @@ func strokes():
 	tap(KEY_SPACE)
 	step(19)
 	await shot("landing",true)
+	await duel_ward()
 
 func measure(_hz):
 	# Offscreen wall time including actual GPU work. Warm a full cycle,
