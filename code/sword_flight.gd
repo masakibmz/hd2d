@@ -75,11 +75,14 @@ func gain(a,amount=1):
 		a._glyph("剑势已足",a._eye(a.pos))
 
 func _target(a)->Vector2:
-	return a.enemy_pos if a.duel else a.world.npcs.dummy
+	if a.duel:return a.enemy_pos
+	if a.world.npcs.has("dummy"):return a.world.npcs.dummy
+	return a.world.slide(a.pos,a.facing*4.8)
 
 func _landing(a,reach:float)->Vector2:
 	# Take the side selected by the stick. At the edge, sweep around
 	# the target until a body-sized landing fits on the pavilion.
+	if not a.duel and not a.world.npcs.has("dummy"):return aim
 	var side=1. if axis.orthogonal().dot(a._movement())>=0. else -1.
 	if a._movement().is_zero_approx() and axis.x<0.:side=-1.
 	var length=start.distance_to(aim)
@@ -216,6 +219,7 @@ func _exit_heart(a):
 	elif a.state in ["idle","prime"]:a.arc_height=0.
 
 func _damage(a,at:Vector2,radius:float,harm:float,chip:float,index:int):
+	if not a.duel and not a.world.npcs.has("dummy"):return false
 	var target=_target(a)
 	if target.distance_squared_to(at)>radius*radius or a.ending():return false
 	var heading=a._toward(a.pos,target)

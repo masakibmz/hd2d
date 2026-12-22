@@ -65,6 +65,7 @@ func check_back():
 
 func check_walk():
 	fresh(OPEN)
+	a._draw_sword()
 	var dirs=[KEY_D,KEY_S,KEY_A,KEY_W]
 	var paths=[[0],[0,1],[1],[1,2],[2],[2,3],[3],[3,0],[2],[0]]
 	var prior=[]
@@ -112,7 +113,13 @@ func check_motion():
 				var delta=b.rest-previous[j]
 				check(Vector2(delta.x,delta.dot(rig.UP)).length()<13./hz,"continuous departure")
 				previous[j]=b.rest
+				if face%2==0 and j>0:check(b.offset.x*rig.SIDE[j]>0.,"wing stays on its side")
 				if b.travel>.1 and b.travel<.9:seen[j]=true
+		for j in 3:
+			var x=rig.blades[j].offset.x/a.hero.pixel_size
+			if face%2==0:
+				check(absf(x)<4. if j==0 else x*rig.SIDE[j]>20.,"ground socket %d/%d"%[face,j])
+			else:check(absf(x-rig.ORBIT[face][j][0])<2.1,"side stance preserved")
 		check(indices.size()==14 and seen==[true,true,true],"all pull drawings and arcs")
 		for style in 3:
 			a.equip(style)

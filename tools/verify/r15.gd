@@ -234,9 +234,19 @@ func check_departure():
 					check((b.offset-start).dot(a.UP)>.16 and b.travel==0. and not b.was_lit,"slide while sheathed")
 				if a.elapsed>.395 and absf(delta.x)<11.:
 					check(delta.dot(a.UP)>51. or b.offset.dot(a.VIEW)<.1,"blade clears face")
+			var x=b.offset.x/a.hero.pixel_size
+			check(absf(x)<4. if slot==0 else x*a.swords.SIDE[slot]>20.,"single hover stays on socket side")
 			check(high>60. and b.travel==1. and b.was_lit,"draw above shoulder, then settle")
 			key(KEY_R,false)
 			sim(1.62)
+		a._grant_shield()
+		key(KEY_R,true)
+		sim(1.52)
+		for slot in 3:
+			var x=a.swords.blades[slot].offset.x/a.hero.pixel_size
+			check(absf(x)<4. if slot==0 else x*a.swords.SIDE[slot]>20.,"trio hover stays on socket side")
+		key(KEY_R,false)
+		sim(2.)
 
 func spar():
 	fresh()

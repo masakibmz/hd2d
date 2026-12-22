@@ -216,9 +216,9 @@ func match_and_return():
 	walk(Vector2.ZERO)
 	await wait_sim(11)
 	await change("return","town")
-	expect(h.progress.cliff_rank!="" and h.progress.rank==grade and not g.cast.swords,"town unchanged")
+	expect(h.progress.cliff_rank!="" and h.progress.rank==grade and g.cast.swords and g.cast.swords.docked()==3,"town keeps earned swords")
 	await change("enter","room")
-	expect(not g.cast.swords and h.progress.three_swords,"room unchanged")
+	expect(g.cast.swords and h.progress.three_swords,"room keeps earned swords")
 	await change("exit","town")
 
 func combat(hz):

@@ -1,8 +1,7 @@
 extends RefCounted
 # Simulation offsets from the release cut. The last accent hangs back.
-const BEATS=[0.,.064,.143]
-# The shoulder blades follow three complete arm movements. The ordinary
-# first-chapter release retains its original short interrupt window.
+const BEATS=[0.,.28,.59]
+# Mounted release follows the original aerial choreography.
 const MOUNTAIN_BEATS=[0.,.167,.59]
 const SPEED=[14.8,14.05,13.45]
 const RUSH=[.77,.91,1.18]

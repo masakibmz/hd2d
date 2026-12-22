@@ -288,12 +288,14 @@ func bindings():
 	check(a.state=="charge" and a.charge==3,"two independent attack slots")
 	mouse(Vector2(904,389),false)
 	advance(17)
+	check(a.waves.emitted==1,"ground second sword waits")
+	advance(9)
 	check(a.waves.emitted==2 and a.waves.awaiting_cut(),"third sword waits for its own stroke")
 	# Hit stops pause the combat clock while the input driver keeps ticking.
 	for i in 45:
 		advance(1)
 		if a.waves.emitted==3:
-			print("Third release at frame ",18+i," combat time ",a.elapsed)
+			print("Third release at frame ",27+i," combat time ",a.elapsed)
 			break
 	check(a.waves.emitted==3 and a.state=="wave" and absf(a.elapsed-a.last_cut())<=DT+.00001,"last release launches")
 	await shot("试剑坪·改键三刃")

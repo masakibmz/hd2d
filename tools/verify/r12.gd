@@ -160,7 +160,7 @@ func test_release():
 				if count<3:
 					for blade in a.waves.active:
 						if blade.ordinal!=count or not blade.fired:continue
-						check(is_equal_approx(a.elapsed-blade.age,[.095,.262,.685][count]),"exact beat "+str(hz))
+						check(is_equal_approx(a.elapsed-blade.age,[.095,.375,.685][count]),"exact beat "+str(hz))
 						check(a.hero.clip==&"cleave" and a.hero.frame==[2,4,10][count],"registered pose")
 						heard+=1
 					count+=1
@@ -169,7 +169,7 @@ func test_release():
 		key(KEY_R,false)
 	sim(2.36)
 	print("REPEAT ",hz," ",log0," shots=",launch," sound=",arrival," recalled=",a.waves.recalled)
-	check(heard==3 and launch[1]-launch[0]>.128 and launch[2]-launch[1]>.41,"perceived cadence "+str(hz))
+	check(heard==3 and absf(launch[1]-launch[0]-.28)<.06 and absf(launch[2]-launch[1]-.31)<.06,"perceived cadence "+str(hz))
 	check(a.waves.emitted>=7 and a.waves.emitted==a.waves.recalled and a.swords.docked()==3,"repeat %d"%hz)
 
 func test_misc():
@@ -180,7 +180,8 @@ func test_misc():
 	flight.training=false
 	fresh(g.land.npcs.dummy-Vector2(1.25,0.))
 	tap(KEY_3)
-	check(flight.force==0 and not a.busy,"cannot open empty")
+	check(flight.move=="gather" and flight.force==6,"free practice can open empty")
+	fresh(g.land.npcs.dummy-Vector2(1.25,0.))
 	tap(KEY_5)
 	sim(1.25)
 	print("FORCE ",flight.force," hits=",dummy_hits)
@@ -201,7 +202,7 @@ func test_misc():
 	g.mount("ridge",Vector2(0,4.6))
 	key(KEY_2,false)
 	g.prefs.values.developer=developer
-	check(flight.heart==0. and flight.move=="" and not g.cast.swords,"new district")
+	check(flight.heart==0. and flight.move=="" and g.cast.swords and g.cast.swords.docked()==3,"new district")
 	g.mount("cliff",START_MARK)
 	check(g.cast.flight.heart==0. and not g.cast.intent.flight and g.cast.arc_height==0.,"no inherited hold")
 
@@ -247,6 +248,10 @@ func test_duel():
 	a=g.cast
 	flight=a.flight
 	a.start_duel()
+	flight.force=0
+	tap(KEY_3)
+	check(flight.force==0 and not a.busy,"duel requires force")
+	flight.force=flight.MAX_FORCE
 	step(122)
 	tap(KEY_2)
 	step(124)

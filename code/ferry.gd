@@ -238,10 +238,8 @@ func _swords_enabled():
 
 func _sync_swords(awaken=false):
 	var enabled=_swords_enabled()
-	var district=land.map!="room" if prefs.values.developer else land.map in ["ridge","trail","cliff"]
 	if not enabled:cast._land()
-	cast.ride_only=false
-	cast.set_swords(enabled and district,awaken)
+	cast.set_swords(enabled,awaken)
 
 func _preference(id):
 	var v=prefs.values
@@ -747,15 +745,12 @@ func _input(event):
 		return
 	if tea>0.:return
 	if key==(KEY_SPACE if prefs.action_of(KEY_SPACE)=="" else KEY_COMMA):
-		if _swords_enabled() and land.map!="room":
-			if not cast.swords and not cast.busy and cast.state=="idle" and not cast.sit:
-				cast.set_swords(true)
-				cast.ride_only=cast.swords!=null
+		if _swords_enabled():
 			cast.toggle_ride()
 		elif prefs.values.developer and not prefs.values.dev_swords:
 			ink.notice("请在设置的助战页开启三剑",1.33)
 		else:
-			ink.notice("屋内不宜御剑" if land.map=="room" else "胜过沈霜后，方可御剑",1.33)
+			ink.notice("胜过沈霜后，方可御剑",1.33)
 		return
 	if key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
 		ink.equip(ink.blade_index()+(-1 if key==KEY_BRACKETLEFT else 1))
@@ -773,11 +768,11 @@ func _input(event):
 		"flight","ultimate":
 			if cast.can_use_flight():cast.command(act)
 		"dash":
-			if cast.duel or land.arena or cast.riding():cast.command("dash")
+			cast.command("dash")
 		"parry":cast.command("parry")
 		"guard":cast.command("guard",source)
 		"taiji","taiji_alt":
-			if cast.duel:cast.command("taiji")
+			cast.command("taiji")
 
 func _street(dt):
 	if not active or cast.duel or cast.busy or land.arena or ink.detail:
@@ -828,7 +823,7 @@ func _update_ui(dt):
 		"enemy_hp":cast.enemy_hp,"posture":cast.posture,"day":rig.day,"rain":rig.rain,
 		"available":not cast.busy and tea<=0. and not transition and not rig.photo}
 	if cast.duel:data.merge(cast.battle_ui())
-	elif land.arena or cast.armed or cast.shield_time>0.:
+	elif land.arena or cast.armed or cast.shield_time>0. or cast.cooldown>0. or cast.flight.heart>0. or cast.flight.cooldown>0.:
 		data.merge(cast.sword_ui())
 	_street(dt)
 	ink.tick(dt,data)

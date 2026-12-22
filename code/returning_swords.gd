@@ -392,69 +392,34 @@ const PERIOD=[2.28,2.01,2.54]
 const PHASE=[.07,.39,.73]
 # end x/y, clockwise angle, two curve controls, foreground
 const ORBIT=[
-	[[-48,-42,151,-34,-75,-60,-67,false],[0,13,177,-72,-14,-54,17,true],[49,-37,-151,48,-65,62,-56,false]],
+	[[0,-78,177,0,-65,0,-81,false],[-48,-42,151,-34,-75,-60,-67,false],[49,-37,-151,48,-65,62,-56,false]],
 	[[11,-64,103,-21,-72,-11,-72,false],[-58,-24,83,-59,-61,-75,-38,false],[14,10,69,-67,-8,-39,30,true]],
 	[[1,-78,0,-8,-64,6,-82,true],[-65,-19,25,-52,-65,-77,-38,true],[59,-22,-29,54,-59,71,-31,true]],
 	[[-10,-64,-103,25,-72,12,-72,false],[-14,10,-69,67,-8,39,30,true],[58,-24,-83,59,-61,75,-38,false]]
 ]
 
-# The low R14 orbit would cut through the board. Frame the collar and
-# waist instead. Row order is release order, independent of the chosen slot.
+# Slots are physical sockets (spine, screen left, screen right).
+# The shuffled launch order controls timing only, never the destination.
 const SKY_ORBIT=[
-	[[32,-25,-152,26,-56,45,-40,true],[-38,-26,155,-26,-49,-46,-49,false],[-6,-64,101,24,-72,-30,-80,false]],
-	[[31,-17,77,-7,-59,18,-40,true],[-44,-28,105,-58,-48,-56,-19,false],[13,-62,106,-14,-60,-5,-81,false]],
-	[[-32,-24,-33,-27,-52,-50,-27,true],[35,-30,25,11,-58,48,-48,false],[-22,-59,61,-24,-65,-40,-70,false]],
-	[[-31,-17,-77,7,-59,-18,-40,true],[44,-28,-105,58,-48,56,-19,false],[-13,-62,-106,14,-60,5,-81,false]]
+	[[0,-64,101,0,-72,0,-80,false],[-38,-26,155,-26,-49,-46,-49,false],[32,-25,-152,26,-56,45,-40,true]],
+	[[0,-62,106,-14,-60,-5,-81,false],[-44,-28,105,-58,-48,-56,-19,false],[31,-17,77,7,-59,18,-40,true]],
+	[[0,-66,0,0,-65,0,-74,false],[-35,-27,-33,-27,-52,-50,-27,true],[35,-27,33,27,-52,50,-27,true]],
+	[[0,-62,-106,14,-60,5,-81,false],[-31,-17,-77,-7,-59,-18,-40,true],[44,-28,-105,58,-48,56,-19,false]]
 ]
 
-# First draw in a single-blade hold. Slide along the selected socket
-# before the chime. Then the point leads over the crown, the guard
-# follows, and the edge settles back into its original waiting angle.
 const DRAW_ARC=.212
-func _draw_over(face:int,root:Vector2,rake:float,lift:float,t:float)->Vector3:
-	var row=SKY_ORBIT[face][0]
-	var axis=Vector2.UP.rotated(rake)
-	var shoulder=root+axis*(17.*lift*lift)
+func _draw_over(row,root:Vector2,rake:float,lift:float,t:float)->Vector3:
+	var shoulder=root+Vector2.UP.rotated(rake)*(17.*lift*lift)
 	var end=Vector2(row[0],row[1])
-	var apex=Vector2(2,-71)
-	var tangent=Vector2(16,1)
-	var reach=Vector2(41,-43)
-	var sweep=Vector2(36,-18)
-	var side=1.
-	var aim=77.
-	var bank=121.
-	if face==3:
-		side=-1.
-		apex.x=-apex.x
-		tangent.x=-tangent.x
-		reach.x=-reach.x
-		sweep.x=-sweep.x
-	elif face==0:
-		apex=Vector2(12,-73)
-		tangent=Vector2(13,2)
-		reach=Vector2(43,-50)
-		sweep=Vector2(36,-27)
-		bank=173.
-		aim=208.
-	elif face==2:
-		# Leave the projected point of the mount clear on the rear view.
-		side=-1.
-		apex=Vector2(-17,-63)
-		tangent=Vector2(-13,3)
-		reach=Vector2(-44,-39)
-		sweep=Vector2(-36,-26)
-		bank=78.
-		aim=33.
+	var apex=Vector2(end.x*.65,-74.)
+	var tangent=Vector2(end.x*.26,0.)
 	var center:Vector2
 	if t<.4:
-		center=shoulder.bezier_interpolate(shoulder+axis*6.,apex-tangent,apex,t/.4)
-	elif t<.83:
-		center=apex.bezier_interpolate(apex+tangent*1.075,reach,sweep,(t-.4)/.43)
+		center=shoulder.bezier_interpolate(shoulder+Vector2.UP*7.,apex-tangent,apex,t/.4)
 	else:
-		center=sweep.bezier_interpolate(sweep+(sweep-reach)*.395,end,end,(t-.83)/.17)
-	var roll=lerpf(rad_to_deg(rake),bank*side,smoothstep(0.,.63,t))
-	roll=lerpf(roll,aim*side,smoothstep(.63,1.,t))
-	return Vector3(center.x,center.y,-deg_to_rad(roll))
+		center=apex.bezier_interpolate(apex+tangent*1.5,end+Vector2(0.,-8.),end,(t-.4)/.6)
+	var roll=lerp_angle(rake,deg_to_rad(row[2]),smoothstep(0.,1.,t))
+	return Vector3(center.x,center.y,-roll)
 
 func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	var face:int=actor.hero.look
@@ -476,7 +441,7 @@ func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	elif b.flight or holding:b.draw_lift=0.
 	elif b.spread<=0.:b.draw_lift=move_toward(b.draw_lift,0.,dt/.12)
 	if aerial and lit and not b.flight:
-		b.seat=order.find(i)
+		b.seat=i
 		if solo:
 			# Early release drives the moving blade directly into its launch.
 			if holding:b.spread=clampf((actor.elapsed-actor.EDGES[0])/DRAW_ARC,0.,1.)
@@ -510,13 +475,13 @@ func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	var front=face==2 or (face==3 and i!=1) or (face==1 and i!=2)
 	var layer=.39 if front else -.12
 	if b.draw_lift>0.:
-		var path=_draw_over(face,origin,start_angle,b.draw_lift,b.spread)
+		var path=_draw_over(SKY_ORBIT[face][i],origin,start_angle,b.draw_lift,b.spread)
 		p=Vector2(path.x,path.y)+Vector2(0.,sin(phase)*[.46,.82,.72][i]*(1.+travel*.68))
 		heading=path.z
 		# Change depth only while clear of the head. The near quillon
 		# should never jump from behind the hair to in front of the face.
 		layer=lerpf(layer,-.13,smoothstep(.13,.38,b.spread))
-		layer=lerpf(layer,.39,smoothstep(.48,.74,b.spread))
+		layer=lerpf(layer,.39 if SKY_ORBIT[face][i][7] else -.12,smoothstep(.48,.74,b.spread))
 	elif travel>=(.76 if row[1]>0 and face!=0 else .62):layer=.39 if row[7] else -.12
 	var size=lerpf(LONG[i],37.5 if face==2 and i==0 else 39.5,travel)*actor.hero.pixel_size
 	if b.seat>=0:size=lerpf(LONG[i],[34.,36.,32.][b.seat],travel)*actor.hero.pixel_size

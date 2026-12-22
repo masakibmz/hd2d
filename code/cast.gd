@@ -147,7 +147,6 @@ var ride_dir=Vector2.RIGHT
 var ride_turn=0.
 var ride_wind=0.
 var ride_surge=0.
-var ride_only=false
 var ride_requested=false
 var ride_height=0.
 var sprint_time=0.
@@ -405,8 +404,7 @@ func _bind_outline():
 	if sight and sight.material and sight.body==hero:hero.bind_sword(sight.material)
 
 func can_use_flight():
-	# Both combat grounds have a dummy for out-of-duel targeting.
-	return swords!=null and world.npcs.has("dummy")
+	return swords!=null
 
 func set_swords(on:bool,awaken=false):
 	swords_requested=on
@@ -455,6 +453,7 @@ func reenter(location:Vector2):
 	warp(location)
 
 func warp(to:Vector2):
+	calm=0.
 	pos=to
 	ground_y=world.floor_at(to)
 	state="idle"
@@ -897,9 +896,9 @@ func sword_ui():
 	if swords:
 		for i in 3:
 			if not swords.blades[swords.order[i]].flight:docked|=1<<i
-	return {"shield":shield,"shield_time":shield_time,"charge_limit":charge_limit,
+	return {"cool":cooldown,"vortex":vortex,"shield":shield,"shield_time":shield_time,"charge_limit":charge_limit,
 		"docked":docked,"flight":can_use_flight(),
-		"force":flight.force,"flight_move":flight.move,"heart":flight.heart,
+		"force":flight.MAX_FORCE if not duel and flight.heart<=0. and flight.move=="" else flight.force,"flight_move":flight.move,"heart":flight.heart,
 		"flight_cd":0. if flight.heart>0. else flight.cooldown,
 		"suspended":swords.docked() if swords else -1,
 		"qi":qi,"charge_value":charge_echo if state=="wave" else _charge_value(),
@@ -910,8 +909,8 @@ func battle_ui():
 	var data=sword_ui()
 	if lesson:data.lesson=lesson.ui(self)
 	data.merge({"finish_age":finish_age if ending() else -1.,"victory":victory,"seconds":match_age,"parries":parries,"dodges":dodge_count,
-		"cool":cooldown,"cool_fraction":cooldown/VORTEX_COOLDOWN,
-		"vortex":vortex,"broken":foe_move=="broken" and state!="execute","can_finish":can_execute(),
+		"cool_fraction":cooldown/VORTEX_COOLDOWN,
+		"broken":foe_move=="broken" and state!="execute","can_finish":can_execute(),
 		"warning":foe_kind if foe_move=="tell" else -1,"windup":foe_time/_windup(),
 		"foe_at":camera.unproject_position(_eye(enemy_pos,1.73))})
 	return data
@@ -962,7 +961,7 @@ func command(action:String,source=1):
 		return
 	if lesson and not lesson.allows(action):return
 	if action=="art" and (art_cool>0. or state=="art"):return
-	if action=="taiji" and (not duel or cooldown>0.):return
+	if action=="taiji" and cooldown>0.:return
 	if action=="dash" and duel and qi<12.:
 		_glyph("气短",_eye(pos))
 		return
@@ -1019,6 +1018,8 @@ func _consume():
 	if key=="flight" and flight.heart<=0. and flight.cooldown>0.:
 		intent.clear()
 		return
+	# Free practice has no opponent to build sword force against.
+	if key=="ultimate" and not duel and flight.heart<=0.:flight.force=flight.MAX_FORCE
 	if key=="ultimate" and flight.heart<=0. and not flight.can_open():
 		intent.clear()
 		_glyph("剑势不足",_eye(pos))
@@ -1166,7 +1167,7 @@ func _discharge():
 	_begin_form("wave",5)
 
 func release_beats():
-	return Waves.MOUNTAIN_BEATS if swords else Waves.BEATS
+	return Waves.MOUNTAIN_BEATS if air.mode=="edict" else Waves.BEATS
 
 func last_cut():
 	return HIT[5]+release_beats()[maxi(0,charge_echo-1)]
@@ -1203,14 +1204,14 @@ func _dash():
 	if world.ground(pos)=="water":_splash(pos,-facing,.51)
 
 func _taiji():
-	if not duel or cooldown>0.:return
+	if cooldown>0.:return
 	_draw_sword()
 	state="taiji"
 	holding=false
 	hold=0.
 	busy=true
 	elapsed=0.
-	facing=_toward(pos,enemy_pos)
+	if duel:facing=_toward(pos,enemy_pos)
 	vortex=VORTEX_TIME
 	cooldown=VORTEX_COOLDOWN
 	follow_window=0.
@@ -1219,7 +1220,7 @@ func _taiji():
 	sound.emit("taiji",_point(pos),-6.)
 	fx.burst(_point(pos),"leaf",9,facing,1.14)
 	_impulse(_point(pos),facing,"landing",1.74)
-	if pos.distance_to(enemy_pos)<2.35 and foe_move!="broken":
+	if duel and pos.distance_to(enemy_pos)<2.35 and foe_move!="broken":
 		if foe_move=="tell" and foe_kind==0:
 			_set_foe("stopped")
 			foe_guard=false
@@ -1311,7 +1312,7 @@ func _free_move(dt):
 	if gait.stopped and state=="idle" and gait.phase not in ["brake","reverse"]:
 		_impulse(_point(pos),gait.drift,"stop",.773)
 		if world.ground(pos)!="water":fx.burst(_point(pos),"dust",4,gait.drift,.63)
-	if armed and not duel and not world.arena and calm>4.3 and state=="idle" and not walking:
+	if armed and not duel and (not world.arena or not walking) and calm>=.9 and state=="idle" and flight.heart<=0. and waves.active.is_empty():
 		state="sheathe"
 		elapsed=0.
 		sound.emit("sheathe",_point(pos),-6.)
@@ -1407,7 +1408,7 @@ func _tick_form(dt):
 
 func _tick_hero(dt):
 	cut_frame=false
-	calm+=dt
+	calm=calm+dt if state=="idle" and not duel else 0.
 	combo_age+=dt
 	block_age+=dt
 	elapsed+=dt
@@ -2080,11 +2081,6 @@ func tick(dt:float,active:bool):
 		for i in slices:tick(dt/slices,true)
 		return
 	enabled=active
-	# Story districts that only allow travelling must not acquire the mountain
-	# ground kit just because the player used Space once.
-	if ride_only and not riding() and air.mode=="" and not air.lead_wave and air.recall<=0.:
-		set_swords(false)
-		if not swords:ride_only=false
 	if swords_requested!=(swords!=null):set_swords(swords_requested)
 	var sim=dt
 	if active:

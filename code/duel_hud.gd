@@ -81,15 +81,13 @@ func _technique(at,slot,key,cd,active,ready,title,k):
 
 func _skills(data,y,k):
 	var flight=data.get("flight",false)
-	var duel=data.duel
-	var start=1810.-116.*(int(duel)+2*int(flight))
+	var start=1810.-116.*(1+2*int(flight))
 	var span=1810.-start+264.
 	_mist((1810.+start)*.5,y+26.,span*1.23,203.,_alpha(DARK,k*.78))
 	var at=Vector2(start,y)
 	_technique(at,0,prefs.label("art"),data.art_cool,data.art_step>=0,data.art_cool<=0.,TECHNIQUES[0],k)
-	if duel:
-		at.x+=116.
-		_technique(at,1,prefs.text("{taiji} / {taiji_alt}"),data.cool,data.vortex>0.,data.cool<=0.,TECHNIQUES[1],k)
+	at.x+=116.
+	_technique(at,1,prefs.text("{taiji} / {taiji_alt}"),data.cool,data.vortex>0.,data.cool<=0.,TECHNIQUES[1],k)
 	if not flight:return
 	var lit=data.get("heart",0.)>0.
 	var level=data.get("force",0)
@@ -141,7 +139,7 @@ func _blade_meter(data,y,k):
 		_txt("%.1f 秒"%maxf(.1,data.shield_time),x+218.,top,18,_alpha(IVORY,k),SONG,false,.92)
 
 func _practice(data,k):
-	if data.map not in ["ridge","cliff"] and data.shield_time<=0. and data.charge_value<=0. and data.art_step<0 and data.chain<0:
+	if data.map not in ["ridge","cliff"] and data.shield_time<=0. and data.charge_value<=0. and data.art_step<0 and data.chain<0 and data.cool<=0. and data.heart<=0. and data.flight_cd<=0. and data.flight_move=="":
 		if data.hp<99.9:_meter(54.,760.,229.,9.,data.hp*.01,data.hp*.01,BLOOD,k)
 		return
 	_blade_meter(data,733.,k)
