@@ -61,6 +61,10 @@ void fragment() {
 	vec4 metal;
 	if (note.w<.5) {
 		metal=seal(p,UV,note,dye.x);
+	} else if (note.w<1.5) {
+		// One full inventory row, including its transparent outline and openwork.
+		vec2 atlas=vec2(UV.x,(dye.x+UV.y)/3.);
+		metal=texture(forgings,atlas);
 	} else {
 		// The large blade is solid. A thin edge picks up the moving light.
 		float t=UV.x;
@@ -75,6 +79,7 @@ void fragment() {
 	}
 	// Preserve the live casting hand and the opponent's windup.
 	float cover=mix(.14,1.,smoothstep(.27,.82,length(at_hero*vec2(1.32,.89))));
+	if (note.w>.5 && note.w<1.5) cover=smoothstep(.32,.68,length(at_hero));
 	float warn=mix(1.,smoothstep(.27,.96,length(at_foe)),enemy.w);
 	ALBEDO=metal.rgb;
 	ALPHA=clamp(metal.a*note.x*cover*warn,.0,1.);

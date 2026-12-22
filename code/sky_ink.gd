@@ -1,11 +1,12 @@
 extends "res://code/sword_ink.gd"
-## One MultiMesh for the existing seal, rider and descending cage. Only
-## the small seal ranks use the old inlay. No return slot is borrowed.
+## Seal ranks and the riding sword sample the inventory paintings.
 const SKY_STEEL=preload("res://shaders/sky_steel.gdshader")
 const INLAYS=preload("res://assets/ui/armory.png")
 const FIBRES=preload("res://assets/vfx/brush/xuan.png")
 const LIMIT=56
 enum Shape { SEAL, RIDE, CAGE, FALL }
+# Match the relative lengths of the three 2048 x 384 paintings in the folio.
+const RIDE_LENGTH=[681.,789.,584.]
 const DROP=.14
 const GIANT=4.68
 const BURIAL=1./3.
@@ -66,7 +67,7 @@ func _sword(tip:Vector3,dir:Vector3,size:float,alpha:float,school:int,seed:int,s
 	var wide=1.73
 	match shape:
 		Shape.SEAL:across=across.rotated(v,sin(seed*1.68+clock*2.)*.44)
-		Shape.RIDE:wide=1.07
+		Shape.RIDE:wide=1.
 		Shape.CAGE:wide=.75
 		Shape.FALL:wide=.92
 	var basis=Basis(v*size,across*size*wide,v.cross(across)*size)
@@ -75,10 +76,7 @@ func _sword(tip:Vector3,dir:Vector3,size:float,alpha:float,school:int,seed:int,s
 	flock.multimesh.set_instance_transform(shown,Transform3D(basis,tip))
 	flock.multimesh.set_instance_custom_data(shown,data)
 	shown+=1
-	if shape==Shape.RIDE:
-		var guard=tip-v*size*.8
-		_shine(guard,v,.106,alpha,PALE[school])
-	elif shape==Shape.SEAL and seed%3==1:
+	if shape==Shape.SEAL and seed%3==1:
 		_shine(tip,v,.08*size,alpha,PALE[school])
 
 # Tapered brush with a ragged ink margin. A long tail is blue-black on
@@ -110,18 +108,51 @@ func ride_axis(facing:Vector2)->Vector3:
 func _rider(a,f,t):
 	var leading=ride_axis(a.facing)
 	var across=VIEW.cross(leading).normalized()
-	var p=a._point(a.pos)+Y*a.arc_height-UP*.039-VIEW*.031
-	var north=maxf(0.,leading.dot(UP))
-	var foot=p+leading*(1.18+.48*north*north)
+	var length=RIDE_LENGTH[style]*.0043
+	# The broad dark blade sits lower so its top edge meets the boots.
+	var p=a._point(a.pos)+Y*a.arc_height-UP*([.013,.026,.012][style]*length)-VIEW*.031
+	# Keep a visible tip beyond the hair, and the pommel clear of the
+	# crown in the reverse view. The short sword needs more forward reach.
+	var vertical=leading.dot(UP)
+	var reach=maxf(1.84,length*.62) if vertical>0. else length*.58
+	var tip=p+leading*lerpf(length*.455,reach,vertical*vertical)
 	var amount=smoothstep(.13,1.06,a.arc_height)
 	if f.move=="fall":amount*=1.-smoothstep(.17,.293,t)
-	_sword(foot,leading,2.52,amount,style,7,Shape.RIDE)
-	var home=foot-leading*2.07
-	for j in (1 if sky and sky.lite else 2):
-		var curl=across*(.075*sin(clock*5.+j*2.)-.085*j)
-		var trail=home-leading*(.78+j*.54)+curl
-		_streak(trail,trail+curl+leading*.31,home+curl*.34,foot-leading*(.58+.39*j),.031+.008*j,amount*.74,style,9)
-		needle(trail,leading,fposmod(clock*1.41+j*.36,1.),amount,style,j)
+	_sword(tip,leading,length,amount,style,7,Shape.RIDE)
+	if amount<.01:return
+	var tail=tip-leading*length*.962
+	var speed=clampf(a.speed.length()/a.Motion.RIDE_SPEED,0.,1.) if a.walking else 0.
+	var gain=amount*(.38+.62*speed)
+	# In front view the pommel hides behind the head. Catch a little
+	# reflected light on the exposed edge instead of drawing over the face.
+	if vertical<-.96:
+		var gleam=fposmod(clock*.62,1.)
+		_shine(tip-leading*length*lerpf(.41,.09,gleam),leading,.087,gain*sin(PI*gleam)*.63,PALE[style])
+		return
+	match style:
+		0:
+			# A single fine wake flicks up behind the jade pommel.
+			var end=tail-leading*(.46+speed*.87)
+			var curl=across*(.13*sin(clock*4.)+.04)
+			_streak(end+curl, end+leading*.31-curl, tail-leading*.42+across*.12,tail,.024,gain,0,9)
+			needle(end+curl,leading,fposmod(clock*.93,1.),gain,0,1)
+		1:
+			# Brief flecks of gold fall away from the square fitting.
+			for j in 4:
+				var u=fposmod(clock*(1.17+j*.13)+j*.38,1.)
+				var at=tail-leading*(.12+speed*.78)*u+across*sin(j*4.+u)*.096-UP*.29*u*u
+				needle(at,leading,u,gain,1,j)
+		2:
+			# Each petal folds over its midrib as it drifts down.
+			for j in 3:
+				var u=fposmod(clock*(.79+.09*j)+j*.37,1.)
+				var angle=clock*4.6+j*2.39
+				var at=tail-leading*u*(.23+speed*1.02)+across*.12*sin(angle)-UP*.32*u*u
+				var stem=X.rotated(VIEW,angle*.61)*(.053+.009*j)
+				var wing=VIEW.cross(stem)*(.43+.23*sin(angle*1.7))
+				var alpha=gain*sin(PI*u)*_clear(at)
+				_tri(0,at-stem,at+wing,at+stem,_c(SILK[2],alpha))
+				_tri(0,at-stem,at+stem,at-wing*.72,_c(PINK[0],alpha))
 
 func _late_blades(a,f):
 	# The real three slots draw both legs of the path in returning_swords.

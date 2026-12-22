@@ -208,6 +208,11 @@ func check_rider():
 	fresh(OPEN)
 	tap(KEY_SPACE)
 	sim(.35)
+	check(a.fx.steel.get_shader_parameter("forgings")==g.ink.ARMORY,"rider uses inventory paintings")
+	for school in [1,2,0]:
+		g.ink.equip(school)
+		sim(.12)
+		check(a.riding() and a.fx.style==school and a.fx.flock.visible,"change sword in flight "+TINT[school])
 	for i in 8:
 		var heading=Vector2.RIGHT.rotated(i*PI/4.)
 		a.turn_toward(a.pos+heading)
