@@ -1,0 +1,57 @@
+# 槐渡问剑 · R16 接手
+
+当前源码为 R15「凌风」。下一轮方向听用户安排，尚未收到用户实玩反馈。先读 [AGENTS.md](AGENTS.md) 和 [R15 动作及验收](R15_凌风.md)，再看[离线图录](实机照片/R15_凌风/御剑图录.html)。[凌风练习](R15_凌风练习.cmd)供用户直接试剑。交接前未导出发布包。
+
+**每完成一项独立修改都必须验收、按路径暂存、提交并立即推送 GitHub，再核对对应远端分支。** 先查 `git status -sb`、`git branch -vv`、`git remote -v`。主仓库为 [masakibmz/hd2d](https://github.com/masakibmz/hd2d)，默认 main。不得强推。保护用户未提交改动、正式存档和设置。验收使用独立 APPDATA、HDWORK、HDSHOTS，全程隐藏进程。
+
+## 已确认的设计
+
+- 用户明确要求背后三柄灵剑照旧。脚下剑和手里的实剑为同一把，绝不能借走背剑做坐骑。三剑形制随装备换。空中听鸣首刃是实剑，额外刃数才调背剑。地面旧听鸣沿用 R14 规则。
+- 平飞双脚踏实，一手掐诀、一手负后。斜向靴底的像素高差来自透视。动作衔接优先检查剑柄与掌心、脚底高度、转角和命中停顿。破阵回剑的转角必须沿整段回旋分配，不要每帧重新选最短转向。
+- 开发者权限和原存档沿用。切磋中解锁后也能起剑。主线普通地区临时装载的背剑在落地后退出，避免改变该地区的地面技能。原地面速度、疾跑和御剑速度常量未动。
+- 默认档在本机 Iris Xe 隐藏渲染未到 60 FPS。原来的自动选档仍让这张卡跑流畅档。R15 改了慢帧时钟和角色原画密度，GPU 负载仍值得单独实测。不要把固定步长当性能数字。
+
+## 主要提交与位置
+
+| 提交 | 内容 |
+| --- | --- |
+| ee75c06 | 地面踏浪、开阵、追斩、开天补帧和战斗时钟取样 |
+| fd1df96 | 双足起降、八向投影及专用剑体。此时暂借背剑，已被下一项修正 |
+| 2f56c91 | 实剑与三灵剑分离，空中派生、输入衔接、错峰开阵 |
+| 2cb11b6 | 慢帧分步，实测 8–144 Hz |
+| 9eb5667 | 交互图录及实机留影 |
+| 74f1370 | 地区权限与切磋时序 |
+| 4f51ede | 消除回锋和接剑反转，逐轨检验 |
+| 3be96c4 | 练习入口与启动导入检查 |
+
+[空中动作](code/air_forms.gd)管理动作和实剑，实剑剑气编号为 3，三灵剑仍为 0–2。[输入与战斗](code/cast.gd)、[人物](code/fighter.gd)、[投影](code/sky_ink.gd)、[追斩与开阵](code/sword_flight.gd)、[背剑](code/returning_swords.gd)、[剑气](code/sword_waves.gd)协作。由 Node 24 在项目根目录分别运行 `node tools/sprites/currents.mjs`、`boarding.mjs`、`ferry-steel.mjs`、`air.mjs`（均在 tools/sprites），只重建对应 R15 资源。不要用旧主角整表烘焙覆盖新帧。
+
+## 复跑
+
+Godot 4.5.2，Node 24。图录生成另需 sharp，浏览器自检需 playwright-core 和 Chrome。下列示例用 PowerShell，保留引擎的隐藏父窗口。切档和重拍均新建工作目录。性能另跑，将 HD_BENCH 设为 60 再运行采集命令，普通拍图清空该变量。
+
+```powershell
+$env:HDWORK = Join-Path $PWD ('build/r15-' + [guid]::NewGuid().ToString('N'))
+$env:HDSHOTS = Join-Path $env:HDWORK shots
+$env:APPDATA = Join-Path $env:HDWORK appdata
+New-Item -ItemType Directory -Path $env:APPDATA,$env:HDSHOTS -Force | Out-Null
+New-Item -ItemType File -Path "$env:HDWORK/.gdignore" | Out-Null
+$env:HD_BENCH=$null
+$env:HD_LITE=$null
+$engine=(Resolve-Path 'engine/Godot_v4.5.2-stable_win64.exe').Path
+foreach($test in 'import','r15','r15_moves','r15_book') {
+    $opts=@('--headless','--path','.')
+    if($test -eq 'import') { $opts+='--import' }
+    else {
+        $practice=if($test -eq 'r15'){'--r15-practice'}else{'--r14-practice'}
+        $opts+=@('--fixed-fps','60','--script',"tools/verify/$test.gd",'--',$practice,'--lite')
+    }
+    $p=Start-Process $engine -ArgumentList $opts -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:HDWORK/$test.txt" -RedirectStandardError "$env:HDWORK/$test.err"
+    if($p.ExitCode -or (Get-Item "$env:HDWORK/$test.err").Length) {throw $test}
+}
+& ./tools/verify/r12_capture.ps1 -R15
+node tools/verify/r15_book.mjs $env:HDWORK $env:HDSHOTS
+node tools/verify/r15_gallery_check.cjs $env:HDWORK
+```
+
+图录使用流畅档记录位置，默认档拍正常游戏视角。两档渲染剑阵的装饰剑数不同。图录会内嵌帧图，截图位于同级“图”目录，默认忽略，交付时逐项检查并按路径强制暂存。正式文件均在仓库内，build 下的本机依赖、缓存和测试存档不入库。
