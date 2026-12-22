@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,"><title>听鸣蓄势 · 四向与围剑 | 槐渡问剑</title>
+<link rel="icon" href="data:,"><title>听鸣 · 双手架剑与三刃回锋 | 槐渡问剑</title>
 <style>
 :root{color-scheme:dark;--paper:#f5e5c9;--gold:#e8c78a;--dim:#aec0b8;--hair:#d9c19236;--sea:#82d7c3;--kai:KaiTi,STKaiti,serif;--song:SimSun,"Songti SC",serif}
 *{box-sizing:border-box}
@@ -33,7 +33,7 @@ canvas{width:100%;height:100%;display:block}#stage{cursor:pointer;touch-action:m
 #stamp{left:18px;font:17px var(--kai)}#count{right:18px;font-size:13px;color:#e0d8c3}
 #stamp b{color:var(--sea);font-weight:normal;border-right:1px solid #f2d8a34a;padding-right:10px}
 #count i{display:inline-block;width:4px;height:17px;border-radius:80% 80% 40% 40%;background:#95ada640;transform:rotate(18deg);transition:.12s}
-#count i.on{background:#ffeabd;box-shadow:0 0 6px #ffcb66}
+#count i.on{background:var(--light);box-shadow:0 0 6px var(--light)}
 #transport{padding:11px 18px 17px;border-top:1px solid var(--hair)}
 .cluster{gap:8px}.cluster button{padding:5px 10px;border:1px solid var(--hair);color:#ced8ce;font-size:13px}
 #play{background:var(--gold);color:#152227;border:0;min-width:70px;height:34px;font:600 15px var(--kai)}
@@ -68,17 +68,22 @@ footer{margin:15px 0;flex-wrap:wrap}kbd{font-family:inherit;color:var(--paper);p
   .tools #speed{width:100%;margin:1px 0 2px}.tools #speed button{flex:1}
   .steps small{font-size:10px;white-space:nowrap}.steps button{padding:3px 0}
 }
+#sound{margin-left:auto;border:1px solid var(--hair);padding:5px 10px;color:var(--dim);font-size:13px}
+#sound[aria-pressed=true]{background:#254139;color:var(--sea);border-color:#70bfac70}
+@media(max-width:1350px){.steps small{display:block;white-space:nowrap;margin:0}}
+@media(max-width:715px){.steps{display:grid;grid-template-columns:repeat(5,1fr)}.steps button{min-width:0}.steps small{display:none}#sound{font-size:12px;padding:4px}.bar .segments button{padding:5px 6px}#mode,#bg{gap:0}}
+@media(max-width:490px){.bar{padding:0 3px;gap:2px}.bar .segments button{padding:5px 3px}h1{font-size:22px}.brand{gap:8px}.tag{letter-spacing:0}.seal{padding:5px}#sound{padding:5px 2px}}
 </style>
 </head>
 <body>
 <main>
 <header>
- <div class="brand"><div class="seal">槐</div><div><div class="small">槐渡问剑</div><h1>听鸣蓄势</h1></div><span class="tag">独立预览</span></div>
+ <div class="brand"><div class="seal">槐</div><div><div class="small">槐渡问剑</div><h1>听鸣 · 双手架剑</h1></div><span class="tag">像素试演</span></div>
  <div id="gear" class="choices" aria-label="实剑"></div>
 </header>
 <div id="work">
 <section>
- <div class="bar"><div id="mode" class="segments"><button>围剑蓄势</button><button>只看姿势</button></div><div id="bg" class="segments"><button>石坪</button><button>暗底</button></div></div>
+ <div class="bar"><div id="mode" class="segments"><button>全招</button><button>围剑蓄势</button><button>只看姿势</button></div><button id="sound" aria-pressed="false">声音关</button><div id="bg" class="segments"><button>石坪</button><button>暗底</button></div></div>
  <div id="panel"><canvas id="stage" aria-label="听鸣蓄势，点画面暂停或继续"></canvas><div id="stamp"><b>朝后 · 北</b><span>背剑</span></div><div id="count"><i></i><i></i><i></i><span></span></div></div>
  <div id="transport">
   <div class="tools"><div class="cluster"><button id="play">暂停</button><button id="prev">上一帧</button><button id="next">下一帧</button><button id="replay">重播</button><output id="clock"></output></div><div id="speed" class="segments"><button>0.25×</button><button>0.5×</button><button>1×</button></div></div>
@@ -88,11 +93,11 @@ footer{margin:15px 0;flex-wrap:wrap}kbd{font-family:inherit;color:var(--paper);p
 </section>
 <aside>
  <div class="heading"><h2>四向对照</h2><small>选朝向放大</small></div>
- <div id="dirs"></div><p class="note">右手架肘握剑，左手并指贴刃</p>
- <div class="hold"><p>手动试蓄<small>松开后定格</small></p><button id="hold">按住蓄力</button></div>
+ <div id="dirs"></div><p class="note">右手近剑格，左手握柄尾</p>
+ <div class="hold"><p>手动试蓄<small id="holdNote">满蓄松手出剑</small></p><button id="hold">按住蓄力</button></div>
 </aside>
 </div>
-<footer><span class="guide"><kbd>空格</kbd> 暂停或播放　<kbd>←</kbd> <kbd>→</kbd> 逐帧　<kbd>R</kbd> 按住试蓄</span><span>三刃点亮时间从按下算起 · 末段回放归背仅供看样</span></footer>
+<footer><span class="guide"><kbd>空格</kbd> 暂停或播放　<kbd>←</kbd> <kbd>→</kbd> 逐帧　<kbd>R</kbd> 按住试蓄</span><span id="hint">按住 R 蓄力 · 满蓄后松手出剑，提前松手定格</span></footer>
 <div id="error" hidden></div>
 </main>
 <script type="module">

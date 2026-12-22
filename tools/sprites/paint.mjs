@@ -223,11 +223,11 @@ export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)
     toe.line(near?P.hem:claret,-2,-5,1,-5);
     toe.dot(near?gold:bronze,1,-5);
   }
-  function trousers(sole,lead,near){
+  function trousers(sole,lead,near,knee=null){
     const mark=at(hip,(side?1.6:3)*(lead?1:-1),0);
     const heel=at(sole,0,-4);
-    const bend=low&&!lead?at(hip,-2,6):
-      at(mix(mark,heel,.6),(side?(sitting?5:lead?3.2:1.8)+(sole[1]<0?1.7:0):lead?1.4:-1.4),sitting?-3:-.4);
+    const bend=knee??(low&&!lead?at(hip,-2,6):
+      at(mix(mark,heel,.6),(side?(sitting?5:lead?3.2:1.8)+(sole[1]<0?1.7:0):lead?1.4:-1.4),sitting?-3:-.4));
     const inner=lead?-1:1;
     const k=near?P.mid:P.shadow;
     const folds=[at(mark,-4,-1),at(mark,4,0),at(bend,4,-2),
@@ -509,6 +509,7 @@ export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)
   if(compose){
     const marks={hand,tip,off,feet:[right,left],hip};
     compose({pic,brush,P,marks,head,face,coat,collar,boot,streamer,
+      trousers,hem,looseHair,scarfEnds,sleeve,armBase,freeBase,steel,sheath,
       colors:{ink,seam,claret,blood,red,verm,bronze,brass,gold,blush2,skinShade,skin,ivory,bone}});
     pic.border(ink);
     return {pic,marks};

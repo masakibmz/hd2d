@@ -52,14 +52,27 @@ function illustrate(){
     }
   }
   done('02_三种实剑_四向对照');
-  start(1840,1256,'围剑蓄势','独立看样   /   有盾三刃    ·    北向离背与点亮');
+  // 同列共用同一时刻和机位。背剑在暗底放大，离背后三列保持石坪原位。
   const beats=[[320,'背剑','未蓄力'],[969,'一刃','396 毫秒起'],[1375,'二刃','806 毫秒起'],[1910,'三刃','1,219 毫秒起']];
+  const back=402,w=561,h=417,gap=10;
+  start(76+back+3*(w+gap),152+3*h+2*gap+38,'围剑蓄势','独立看样   /   朝北    ·    有盾逐刃点亮');
   for(const [i,[t,title,when]] of beats.entries()){
-    const x=38+890*(i%2), y=101+562*(i>>1);
-    fill(x,y,874,546,'#16272a');label(x+19,y+26,title,28,cream,'KaiTi','left',true);
-    label(x+855,y+26,when,18,i?gold:dim,'Microsoft YaHei UI','right');
-    g.save();g.translate(x,y+51);scene(g,874,495,'N',0,t);g.restore();
-    g.strokeStyle=hair;g.strokeRect(x+.5,y+.5,873,545);
+    const x=i?38+back+gap+(i-1)*(w+gap):38,width=i?w:back;
+    fill(x,97,width,55,'#16272a');label(x+19,125,title,28,cream,'KaiTi','left',true);
+    label(x+width-19,125,when,18,i?gold:dim,'Microsoft YaHei UI','right');
+    for(const [id,ink] of window.study.hues.entries()){
+      const y=152+id*(h+gap);
+      g.save();g.translate(x,y);
+      // 背剑特写给左侧伸出的实剑留出余量。
+      g.beginPath();g.rect(0,0,width,h);g.clip();
+      scene(g,i?w:back+48,h,'N',id,t,i?{}:{dark:true,zoom:4.2});
+      g.restore();
+      if(!i){
+        label(x+19,y+30,ink.name,31,ink.sky,'KaiTi','left',true);
+        label(x+width-19,y+30,ink.stone,20,ink.sky,'SimSun','right');
+      }
+      g.strokeStyle=hair;g.strokeRect(x+.5,y+.5,width-1,h-1);
+    }
   }
   done('03_离背围剑_逐刃点亮');
   return files;

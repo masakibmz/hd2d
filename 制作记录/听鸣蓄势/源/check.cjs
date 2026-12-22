@@ -8,7 +8,8 @@ const read=name=>{
 };
 async function native(){
   const {draw}=await import('../../../tools/sprites/paint.mjs');
-  const {tingming,directions}=await import('../../../tools/sprites/tingming.mjs');
+  const {makeSword}=await import('../../../tools/sprites/armory.mjs');
+  const {tingming,directions,sequence,after}=await import('../../../tools/sprites/tingming.mjs');
   const base=read('hero/hero_wuxia.png'),gear=read('armory/sockets.png');
   const layout=JSON.parse(fs.readFileSync(path.join(root,'assets/sprites/hero/layout.json'),'utf8'));
   const colors=new Set([...new Set(base),...new Set(gear)]);
@@ -21,11 +22,48 @@ async function native(){
     }
     original++;
   }
-  for(const face of directions)for(let id=0;id<3;id++)for(let j=0;j<14;j++){
-    const {pic}=tingming(face,j,id);
+  const n=sequence.length+after.length;
+  for(const face of directions)for(let id=0;id<3;id++)for(let j=0;j<n;j++){
+    const {pic,pose}=tingming(face,j,id);
     for(const p of pic.data)assert(colors.has(p));
+    if(j===n-1){
+      const ready=draw('ready',0,pose.view,false,makeSword(id)).pic;
+      for(let k=0;k<pic.data.length;k++){
+        if(pic.data[k]!==ready.data[face==='W'?k^127:k])throw Error('落剑未接上待机 '+[face,id,k]);
+      }
+    }
   }
-  console.log('原主角逐像素比对',original,'新帧调色板一致');
+  console.log('原主角逐像素比对',original,'新帧调色板一致，四向三剑收式末帧吻合待机');
+}
+// 在点亮瞬间及稳定后，沿刃面中段取样。避开可泛白的锋尖与剑格。
+function bladeColors(){
+  const {scene,surface}=window.study,z=4,w=187*z,h=139*z;
+  const g=surface(w,h).getContext('2d',{willReadFrequently:true});
+  let frames=0,lit=0,dim=0;
+  for(const [face,offset] of Object.entries({N:37,E:30,S:22,W:30})){
+    for(const dark of [false,true])for(const t of [796,969,1206,1375,1619,2140])for(let id=0;id<3;id++){
+      const {blades}=scene(g,w,h,face,id,t,{dark});
+      const pixels=g.getImageData(0,0,w,h).data;
+      frames++;
+      for(const {slot,pos,u,lit:on} of blades){
+        const cx=w/2+z*pos.x,cy=h/2+z*(offset+pos.y);
+        let peak=0,tinted=0,count=0;
+        for(let a=-24;a<=24;a+=2)for(let b=-6;b<=6;b++){
+          const x=Math.floor(cx+u.x*a-u.y*b),y=Math.floor(cy+u.y*a+u.x*b);
+          const k=4*(y*w+x),r=pixels[k],green=pixels[k+1],blue=pixels[k+2];
+          // 青绿、淡金、绯红分别应有明显的红通道低差、蓝通道低差、红通道高差。
+          const contrast=[Math.min(green,blue)-r,Math.min(r,green)-blue,r-Math.max(green,blue)][id];
+          if(contrast>40)tinted++;
+          peak+=Math.max(r,green,blue);count++;
+        }
+        const where=[face,dark?'暗底':'石坪',t,id,slot].join('/');
+        if(on&&tinted/count<.75)throw Error('剑色丢失或过曝 '+where);
+        if(on?peak/count<195:peak/count>185)throw Error('点亮与未亮不分明 '+where);
+        if(on)lit++;else dim++;
+      }
+    }
+  }
+  return {frames,lit,dim};
 }
 async function verify(){
   await native();
@@ -84,6 +122,37 @@ async function verify(){
       return {samples,changes,largest,minMargin};
     });
     console.log('剑阵检查',timings);
+    const release=await p.evaluate(()=>{
+      let frames=0,returned=0;
+      for(const face of ['W','E','S','N'])for(let id=0;id<3;id++){
+        let prev,wasFlying=[false,false,false];
+        const used=new Set();
+        for(let t=2549;t<=4040;t++){
+          const a=study.population(face,id,t,t,true);
+          if(a.lit!==[2645,2812,3235].filter(n=>t<n).length)throw Error('出剑时序');
+          if(new Set(a.blades.map(q=>q.slot)).size!==3)throw Error('重剑或漏剑');
+          if(t>=2550&&t<3980)used.add(a.index);
+          for(const q of a.blades){
+            const last=prev?.[q.slot];
+            if(last){
+              if(Math.hypot(q.pos.x-last.pos.x,q.pos.y-last.pos.y)>1.05)throw Error('剑位跳变');
+              if(q.u.x*last.u.x+q.u.y*last.u.y<.9989)throw Error('折返跳角');
+            }
+            for(const sign of [-1,1]){
+              if(Math.abs(q.pos.x+sign*q.u.x*q.length*.5)>93.5||
+                Math.abs(q.pos.y+sign*q.u.y*q.length*.5+({N:37,E:30,S:22,W:30})[face])>69.5)throw Error('飞剑出画');
+            }
+            if(wasFlying[q.slot]&&!q.flying)returned++;
+            wasFlying[q.slot]=q.flying;
+          }
+          prev=a.blades;frames++;
+        }
+        if(used.size!==26||prev.some(q=>q.travel!==0||q.light))throw Error('收式或回锋未完成');
+      }
+      return {frames,returned};
+    });
+    assert.equal(release.returned,36);console.log('三斩回锋',release);
+    console.log('石坪与暗底逐刃取色',await p.evaluate(bladeColors));
     for(let i=0;i<3;i++){
       await p.locator('#gear button').nth(i).click();
       for(let j=0;j<4;j++){
@@ -100,6 +169,10 @@ async function verify(){
     await p.click('#mode button:last-child');assert(await p.locator('#count').isHidden());
     await p.click('#mode button:first-child');await p.click('#bg button:last-child');
     await p.keyboard.down('r');await p.waitForFunction(()=>study.state.t>1900);
+    await p.keyboard.up('r');assert(await p.evaluate(()=>!study.state.manual&&study.state.playing&&study.state.t>=2550));
+    await p.waitForFunction(()=>study.state.t===4040&&!study.state.playing);
+    await p.click('#mode button:nth-child(2)');
+    await p.keyboard.down('r');await p.waitForFunction(()=>study.state.t>1760);
     await p.keyboard.up('r');assert(await p.evaluate(()=>!study.state.manual&&!study.state.playing));
     const point=await p.locator('#hold').boundingBox();
     await p.mouse.move(point.x+10,point.y+10);await p.mouse.down();
@@ -107,6 +180,10 @@ async function verify(){
     assert(await p.evaluate(()=>!study.state.manual&&!study.state.playing));
     await p.locator('#time').fill('2100');await p.locator('#speed button').first().click();
     assert(await p.evaluate(()=>study.state.t===2100&&study.state.speed===.25));
+    await p.click('#mode button:first-child');
+    await p.click('#sound');await p.waitForFunction(()=>document.querySelector('#sound').getAttribute('aria-pressed')==='true');
+    await p.click('#replay');await p.waitForFunction(()=>study.state.t>45);await p.click('#play');
+    await p.click('#sound');
     for(const width of [320,375,390,480,530,728,930,1010,1280,1440,1920]){
       await p.setViewportSize({width,height:840});
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&['transport','dirs','panel'].every(k=>{
