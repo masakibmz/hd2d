@@ -1,0 +1,55 @@
+extends "res://tools/verify/sky_study.gd"
+## Hidden Forward+ SubViewport. The game chooses the cels, not the gallery.
+func wings():
+	for i in 8:
+		var at=OPEN
+		reset_at(at)
+		var dir=Vector2.RIGHT.rotated(i*PI/4.)
+		a.turn_toward(a.pos+dir)
+		step(32)
+		var center=a._eye(a.pos,1.23 if a.hero.look==2 else .99)
+		if i%2==0:await shot("rest_"+direction_labels[i],false,center,6.8)
+		tap(KEY_5)
+		step(133)
+		a.turn_toward(a.pos+dir)
+		key(KEY_R,true)
+		step(28)
+		if i in [0,4]:await shot("draw_"+direction_labels[i],false,center,6.8)
+		step(31)
+		if i in [0,4]:await shot("one_"+direction_labels[i],false,center,6.8)
+		step(50)
+		if i in [0,4]:await shot("two_"+direction_labels[i],false,center,6.8)
+		step(62)
+		check(a.charge==3 and a.hero.atlas==a.hero.TINGMING and not a.hero.flip_h,"full "+direction_labels[i])
+		await shot("full_"+direction_labels[i],false,center,7.65 if a.hero.look==2 else 6.8)
+		if i==0:
+			for style in [1,2,0]:
+				g.ink.equip(style)
+				step(5)
+				await shot("color%d"%style,false,center,6.8)
+		key(KEY_R,false)
+		for j in 13:
+			step(10)
+			if i==0:await shot("cut%02d"%j,false,a._eye(a.pos,.91),8.)
+		step(150)
+		check(a.swords.docked()==3,"home")
+		if i==0:await shot("back",false,a._eye(a.pos,.99),6.8)
+
+func strokes():
+	reset_at(FIELD)
+	tap(KEY_5)
+	step(133)
+	key(KEY_R,true)
+	step(179)
+	await shot("game",true)
+	key(KEY_R,false)
+	step(32)
+	await shot("target",false,a._eye(a.pos,.91),8.)
+	step(215)
+	tap(KEY_2)
+	step(56)
+	await shot("chase",false,a._eye(a.pos,.91),8.)
+	step(27)
+	await shot("return",false,a._eye(a.pos,.91),8.)
+	step(60)
+	check(a.flight.late==3,"three hits")

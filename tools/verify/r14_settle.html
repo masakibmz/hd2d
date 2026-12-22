@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>听鸣 · 落剑收步 | 槐渡问剑</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f0e2c8;background:radial-gradient(ellipse at left top,#213b39,#0e1c1e 60%);min-height:100vh;font:14px/1.6 "Microsoft YaHei UI",sans-serif}
+main{width:min(95%,1376px);margin:auto;padding:22px 0}
+header,nav,footer,figcaption,.speed,.tools{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1{margin:0;font:bold 32px KaiTi,serif;letter-spacing:.06em}
+small,footer{color:#a8bcb4;font-size:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:17px}
+figure{margin:0;border:1px solid #435650;background:#14282a;overflow:hidden;border-radius:4px}
+figcaption{padding:7px 14px;font:21px KaiTi;color:#ecd1a8}
+figure+figure figcaption{color:#98e3ce}
+img{display:block;width:100%}output{font:15px Consolas,monospace;color:#ecd19c}
+nav{padding:8px 0 15px}button{background:#13292b;color:#ccddd6;border:1px solid #637670;border-radius:4px;padding:5px 14px;font:inherit;cursor:pointer}button:hover{border-color:#96dbc9}button[aria-pressed=true],#play{background:#eaca95;color:#162023}
+footer{border-top:1px solid #47615d;padding-top:12px}
+input{width:100%;margin:14px 0 2px;accent-color:#86dbc6}
+@media(max-width:720px){main{padding:10px 0}.pair{grid-template-columns:1fr;gap:4px;margin-top:7px}figcaption{font-size:17px;padding:4px 8px}img{max-height:32vh;object-fit:cover}h1{font-size:23px}button{padding:4px 8px}header small{display:none}nav{justify-content:center}footer,small{font-size:11px}}
+</style></head><body><main>
+<header><h1>听鸣 · 落剑收步</h1><small>槐渡问剑　R14　听潮坪实机</small></header>
+<div class="pair">
+<figure><figcaption>调整前<small id="old"></small></figcaption><img alt="旧版收势"></figure>
+<figure><figcaption>调整后<small id="now"></small></figcaption><img alt="新版收势"></figure>
+</div>
+<input id="time" aria-label="收势时间" type="range" min="0" max="64" step="1" value="0">
+<nav><div class="tools"><button id="prev">上一拍</button><button id="play">暂停</button><button id="next">下一拍</button><output></output></div>
+<div class="speed"><button>0.25×</button><button>0.5×</button><button>1×</button></div></nav>
+<footer><span>同一机位与画幅，按实机换帧时点对齐。重点看脚距、落腕和马尾。</span><span>空格 暂停　← → 逐拍</span></footer>
+</main><script>
+const {shots,ticks}=/*FRAMES*/;
+const $=id=>document.getElementById(id),pictures=[...document.images];
+let speed=.25,playing=true,t=-.08,last=0;
+function render(){
+  const tick=Math.min(64,Math.max(0,Math.floor(t*120+.0001)));
+  $('time').value=tick;
+  document.querySelector('output').value=Math.round(1000*tick/120)+' ms';
+  shots.forEach((frames,i)=>{
+    const k=frames.findLastIndex(s=>s.tick<=tick),el=pictures[i];
+    if(el.dataset.index===String(k))return;
+    el.src=frames[k].img;el.dataset.index=k;
+    $(i?'now':'old').textContent=k===frames.length-1?'持剑待机':'收势  '+(k+1)+' / '+(frames.length-1);
+  });
+}
+function toggle(enabled){playing=enabled;last=0;$('play').textContent=playing?'暂停':'播放'}
+function seek(v){toggle(false);t=v/120;render()}
+$('time').oninput=e=>seek(+e.target.value);
+$('play').onclick=()=>toggle(!playing);
+$('next').onclick=()=>seek(ticks.find(n=>n>+$('time').value)??0);
+$('prev').onclick=()=>seek(ticks.findLast(n=>n<+$('time').value)??64);
+const speeds=[...document.querySelectorAll('.speed button')];
+speeds.forEach((b,j)=>b.onclick=()=>{speed=[.25,.5,1][j];speeds.forEach(el=>el.setAttribute('aria-pressed',String(el===b)))});
+speeds[0].click();
+window.onkeydown=e=>{
+  const dest={Space:'play',ArrowLeft:'prev',ArrowRight:'next'}[e.code];
+  if(dest){e.preventDefault();$(dest).click()}
+};
+function advance(now){
+  if(playing&&!document.hidden){
+    if(last)t+=Math.min(.08,(now-last)/1000)*speed;
+    if(t>64/120+.17)t=-.08;
+    render();
+  }
+  last=now;requestAnimationFrame(advance);
+}
+render();requestAnimationFrame(advance);
+</script></body></html>

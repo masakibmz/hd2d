@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>听鸣 · 双手架剑 | R14 实机图录</title>
+<style>
+*{box-sizing:border-box}body{color-scheme:dark;margin:0;color:#f1e3c7;background:radial-gradient(ellipse at 16% 0,#1d3431,transparent 44%),#0b1518;font:14px/1.6 "Microsoft YaHei UI",sans-serif}
+main{width:min(96%,1550px);margin:auto;padding:15px 0 24px}header,nav,.tools,.panel,.brand,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.tools,footer{justify-content:space-between}h1{margin:0;font:bold 31px KaiTi,serif;letter-spacing:.08em}
+small{font:13px SimSun;letter-spacing:.2em;color:#bdd2bd}.seal{background:#a7402d;box-shadow:inset 0 0 0 2px #ac4632,inset 0 0 0 3px #e5c498;font:28px KaiTi;padding:6px 8px;margin-right:6px;transform:rotate(-3deg)}
+nav{margin:15px 0 12px;border-top:1px solid #c2bea036;padding-top:12px}
+button{font:inherit;color:#c0d1c8;cursor:pointer;border:1px solid #9aa78f49;background:#122427;padding:5px 13px;border-radius:3px}
+button:hover,button:focus-visible{border-color:#86c5b7;color:white}
+button[aria-pressed=true]{color:#f8dab0;border-color:#d6af76a3;background:#433b29}
+#frame{position:relative;background:#101a1f;overflow:hidden;aspect-ratio:1920/810;max-height:68vh;border:1px solid #c2bea042;margin:auto;cursor:zoom-in}
+img{width:100%;height:100%;object-fit:contain;display:block}
+#frame.detail{aspect-ratio:1.6;cursor:zoom-out}#frame.detail img{object-fit:cover}
+.tools{margin-top:12px}#steps{gap:5px}#steps button{padding:5px 10px}
+#current{color:#91e5cd;position:absolute;left:14px;top:14px;padding:4px 10px;background:#091214dc;font:17px KaiTi}
+footer{border-top:1px solid #c2bea036;padding-top:10px;margin-top:12px;color:#a8bdb6;font-size:12px}
+#play{color:#101e21;background:#eaca95;min-width:88px}#zoom{margin-left:auto}
+@media(max-width:760px){h1{font-size:23px}button,#steps button{font-size:12px;padding:4px 8px}#frame,#frame.detail{aspect-ratio:1.15}#current{font-size:13px;left:5px;top:4px}nav{gap:6px}.tools{justify-content:center}.panel{justify-content:center}#zoom{margin:0}}
+</style></head>
+<body><main><header><div class="brand"><div class="seal">槐</div><div><small>槐渡问剑 · R14 实机图录</small><h1>听鸣 · 双手架剑</h1></div></div>
+<div class="panel" id="quality"><button>默认</button><button>流畅</button></div></header>
+<nav id="groups"></nav><div id="frame"><img id="shot" alt="听鸣练习场实机画面"><span id="current"></span></div>
+<div class="tools"><div class="panel"><button id="prev">上一张</button><button id="play">依次播放</button><button id="next">下一张</button></div><div id="steps" class="panel"></div><button id="zoom">局部放大</button></div>
+<footer><span>← → 切换画面　空格 播放或暂停　点击画面切换全景与局部</span><span id="note"></span></footer>
+</main><script>
+const {groups,images}=/*SHOTS*/;
+const $=id=>document.getElementById(id);
+let group=0,frame=4,quality=0,detail=false,timer;
+const titles=Object.keys(groups),list=()=>groups[titles[group]];
+function active(id,n){Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===n))}
+function buttons(id,items,select){
+  $(id).replaceChildren(...items.map((label,i)=>{
+    const b=document.createElement('button');b.textContent=label;b.onclick=()=>select(i);return b;
+  }));
+}
+function paint(){
+  const [key,name]=list()[frame];
+  $('shot').src=images[quality][key];
+  $('current').textContent=titles[group]+' · '+name;
+  $('frame').classList.toggle('detail',detail);
+  $('zoom').textContent=detail?'完整画面':'局部放大';
+  $('note').textContent=(quality?'流畅':'默认')+'档 · Godot 4.5.2 实机截帧　'+(frame+1)+' / '+list().length;
+  active('groups',group);active('steps',frame);active('quality',quality);
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='依次播放'}
+function show(i){stop();frame=(i+list().length)%list().length;paint()}
+function choose(i,n=0){
+  group=i;buttons('steps',list().map(a=>a[1]),show);show(n);
+}
+buttons('groups',titles,choose);
+Array.from($('quality').children).forEach((b,i)=>b.onclick=()=>{quality=i;paint()});
+$('frame').onclick=$('zoom').onclick=()=>{detail=!detail;paint()};
+$('prev').onclick=()=>show(frame-1);$('next').onclick=()=>show(frame+1);
+$('play').onclick=()=>{
+  if(timer)return stop();
+  frame=0;paint();$('play').textContent='暂停';
+  timer=setInterval(()=>{frame=(frame+1)%list().length;paint()},titles[group]==='出剑回锋'?310:760);
+};
+window.onkeydown=e=>{
+  if(e.code==='ArrowLeft')$('prev').click();
+  if(e.code==='ArrowRight')$('next').click();
+  if(e.code==='Space'){e.preventDefault();$('play').click()}
+};
+choose(group,frame);
+</script></body></html>
