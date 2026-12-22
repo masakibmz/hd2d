@@ -16,6 +16,7 @@ var caught=false
 var release_pos=Vector3.ZERO
 var turn_pos=Vector3.ZERO
 var turning=false
+var return_heading=0.
 var last=Vector3.ZERO
 var suspended=0.
 var school=0
@@ -373,12 +374,21 @@ func place(a,seat,dir,length0):
 				at+=UP*(-.49*sin(TAU*u)+.63*sin(TAU*v))
 				pitch=-.86*cos(TAU*u)+.5
 			_bend(at,front.rotated(VIEW,pitch),smoothstep(.11,.198,t),length0*.82)
-			leading=leading.rotated(VIEW,TAU*v)
 			var palm=h.steel_point(false)
 			var tip=h.steel_point(true)
 			var grip_dir=(tip-palm).normalized()
 			var grip_size=palm.distance_to(tip)*1.43
-			_bend(palm+grip_dir*grip_size*.31,grip_dir,smoothstep(.64,1.,v),grip_size)
+			# Unwrap once around the attack axis. Choosing a new shortest
+			# path per sample used to reverse the spin just before contact.
+			var blend=smoothstep(.46,1.,v)
+			var take_angle=front.signed_angle_to(grip_dir,VIEW)
+			_bend(palm+grip_dir*grip_size*.31,grip_dir,blend,grip_size)
+			if t>=hit:
+				var initial=[0.,-1.16,-.36][school]
+				var arc=TAU if take_angle<initial else -TAU
+				var progress=clampf((t-hit)/(CATCH[school]-hit),0.,1.)
+				var spin=lerpf(initial,arc+take_angle,lerpf(progress,v,.57))
+				leading=front.rotated(VIEW,spin)
 		"slip":
 			var u=smoothstep(0.,.286,t)
 			center+=VIEW.cross(front)*sin(PI*u)*.92-UP*sin(PI*u)*.74-front*.57*sin(TAU*u)
@@ -421,6 +431,7 @@ func launch(a,w):
 	foot_wave=true
 	w.slot=REAL
 	turning=false
+	return_heading=0.
 	snapshot()
 	release_pos=center
 	last=center
@@ -435,8 +446,15 @@ func fly(a):
 			turn_pos=last
 		var u=w.back
 		target=turn_pos.lerp(target,smoothstep(0.,.21,u))+UP*.92*sin(PI*u)
-		var home=1.-smoothstep(.59,1.,u)
-		_bend(target,a.fx.ride_axis(-w.axis),home,1.24)
+		var home=1.-smoothstep(.55,1.,u)
+		var forward=a.fx.ride_axis(w.axis)
+		var turn=PI*smoothstep(0.,.29,u)
+		# Two half turns, eased into the actual current heading of the rider.
+		return_heading+=angle_difference(return_heading,forward.signed_angle_to(leading,VIEW))
+		var landing=TAU+return_heading
+		var angle=lerpf(landing,turn,home)
+		_bend(target,-forward,home,1.24)
+		leading=forward.rotated(VIEW,angle)
 	else:
 		var u=smoothstep(0.,.087,w.age)
 		target+=UP*.33*sin(PI*minf(w.age/.35,1.))

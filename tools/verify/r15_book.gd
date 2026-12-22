@@ -14,6 +14,7 @@ var names=[]
 var labels=[]
 var masks={}
 var scale0=1.
+var max_turn={}
 
 func pt(v):
 	return [roundi(v.x*scale0),roundi(-v.dot(RIG.UP)*scale0)]
@@ -102,6 +103,15 @@ func play(key,k,d):
 	if key in ["one","two","three"]:check(a.waves.emitted==["","one","two","three"].find(key),key)
 	if key=="array":check(a.air.chord==3,"array")
 	if key=="fall":check(flight.impacts==1,"finish")
+	var worst=0.
+	for j in range(1,frames.size()):
+		var p=frames[j-1][7]
+		var q=frames[j][7]
+		if p.size() and q.size():
+			var angle=Vector2(p[2],p[3]).angle_to(Vector2(q[2],q[3]))
+			worst=maxf(worst,absf(rad_to_deg(angle)))
+	max_turn[key]=maxf(max_turn.get(key,0.),worst)
+	check(worst<90.,"discontinuous turn "+str([key,k,d,worst]))
 	return frames
 
 func run():
@@ -123,6 +133,7 @@ func run():
 	var file=FileAccess.open(OS.get_environment("HDWORK").path_join("tracks.json"),FileAccess.WRITE)
 	file.store_string(JSON.stringify({"clips":names,"states":labels,"takes":book,"legacy":masks.keys()}))
 	file.close()
+	print("MAX TURN ",max_turn)
 	print("R15 BOOK ",book.size()," ",checks," failures=",failed," legacy ",masks.keys())
 	g.playing=false
 	g.leave(int(failed>0))
