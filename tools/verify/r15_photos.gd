@@ -1,6 +1,7 @@
 extends "res://tools/verify/sky_study.gd"
 # Native, live lens. Do not set a photo centre or change the distance.
 func wings():
+	if OS.has_environment("HD_GESTURES"):return
 	for k in 3:
 		reset_at(FIELD,k)
 		tap(KEY_SPACE)
@@ -22,7 +23,58 @@ func wings():
 		step(47)
 		check(not a.riding() and a.swords.blades[k].visible,"sheathed")
 
+func condensation():
+	for d in [0,2,4,6]:
+		reset_at(OPEN)
+		var dir=Vector2.RIGHT.rotated(PI*d/4.)
+		a.turn_toward(a.pos+dir)
+		tap(KEY_SPACE)
+		step(55)
+		a._grant_shield()
+		key(KEY_R,true)
+		step(75)
+		if d==2:await shot("firstS",true)
+		step(52)
+		if d==2:await shot("secondS",true)
+		step(59)
+		check(a.charge==3 and a.air.active and a.swords.blades.all(func(b):return b.travel>.99 and b.was_lit),"three clear of back")
+		check(a.hero.look==a._dir_index(dir),"hold faces "+direction_labels[d])
+		await shot("hold"+direction_labels[d],true)
+		key(KEY_R,false)
+		step(15)
+		if d==2:await shot("pointS",true)
+		step(20)
+		if d==2:await shot("sweepS",true)
+		step(51)
+		if d==2:await shot("pressS",true)
+		step(227)
+		check(a.swords.docked()==3 and a.waves.recalled==3 and a.riding(),"spirits return to back")
+	for n in [1,2,3]:
+		reset_at(FIELD,n-1)
+		a.swords.pick_rng.seed=148
+		tap(KEY_SPACE)
+		step(58)
+		if n>1:a._grant_shield()
+		key(KEY_R,true)
+		step([80,126,183][n-1])
+		check(a.charge==n and a.swords.blades.filter(func(b):return b.travel>.99).size()==n,"selected reserves")
+		await shot(["draw","pair","trio"][n-1],true)
+		key(KEY_R,false)
+		for j in 180:
+			if a.waves.emitted==n and a.elapsed>=a.last_cut()+.018:break
+			step(1)
+		check(a.waves.emitted==n and a.elapsed<a.last_cut()+.035,"release captured at contact")
+		await shot(["wave","split","press"][n-1],true)
+		if n==3:
+			for j in 220:
+				if a.waves.recalled==3:break
+				step(1)
+			check(a.swords.docked()==3 and a.riding(),"back on shoulders")
+			await shot("home",true)
+
 func strokes():
+	await condensation()
+	if OS.has_environment("HD_GESTURES"):return
 	for k in 3:
 		reset_at(g.land.npcs.dummy-Vector2(3.4,0.),k)
 		tap(KEY_SPACE)
@@ -40,7 +92,7 @@ func strokes():
 		step(19)
 		check(a.state=="swing" and a.swing==1,"second cut")
 		await shot("link%d"%k,true)
-	for pair in [[KEY_SHIFT,"slip",14],[KEY_E,"ward",19],[KEY_R,"draw",62],[KEY_2,"rush",22],[KEY_3,"array",59]]:
+	for pair in [[KEY_SHIFT,"slip",14],[KEY_E,"ward",19],[KEY_2,"rush",22],[KEY_3,"array",59]]:
 		reset_at(FIELD)
 		tap(KEY_SPACE)
 		step(52)
@@ -48,9 +100,6 @@ func strokes():
 		step(pair[2])
 		await shot(pair[1],true)
 		key(pair[0],false)
-		if pair[0]==KEY_R:
-			step(31)
-			await shot("wave",true)
 		if pair[0]==KEY_2:
 			step(34)
 			await shot("relay",true)

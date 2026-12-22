@@ -3,7 +3,7 @@ extends "res://tools/verify/r12.gd"
 # Positions in tenths of a native hero texel. Y down, Z toward the camera.
 const RIG=preload("res://code/returning_swords.gd")
 const ACTIONS={
-	"chain":104,"cut":67,"one":132,"two":167,"three":218,
+	"chain":104,"cut":67,"one":178,"two":185,"three":274,
 	"evade":51,"guard":64,"rush":83,"array":82,"pass":75,
 	"gather":85,"chase":87,"fall":89,"mount":117,"pivot":104,"glide":69
 }
@@ -15,6 +15,7 @@ var labels=[]
 var masks={}
 var scale0=1.
 var max_turn={}
+var spirit_turn=0.
 
 func pt(v):
 	return [roundi(v.x*scale0),roundi(-v.dot(RIG.UP)*scale0)]
@@ -51,6 +52,8 @@ func sample():
 			array.append(sword(xf.origin-xf.basis.x*.5,xf.basis.x,roundi(data.r*100)))
 	row.append(array)
 	row.append(roundi(a.elapsed*1000.))
+	if a.air.mode in ["summon","edict"] or a.air.lead_wave or a.swords.docked()<3:
+		row.append([a.charge if a.air.mode=="summon" else 0,3-a.swords.docked(),a.waves.recalled])
 	frames.append(row)
 	if h.atlas==h._base_atlas:masks[info]=true
 
@@ -74,6 +77,7 @@ func play(key,k,d):
 		open_heart()
 		sim(.23)
 	if key in ["two","three"]:a._grant_shield()
+	a.swords.pick_rng.seed=148+d+k*37
 	for n in ACTIONS[key]:
 		if n==6:
 			match key:
@@ -96,15 +100,25 @@ func play(key,k,d):
 		if key=="chain" and n==18:tap(KEY_R)
 		if key=="guard" and n==36:a.command("guard_up")
 		if key=="chase" and n==57:key(KEY_2,false)
-		if n=={"one":36,"two":61,"three":86}.get(key,-1):key(KEY_R,false)
+		if n=={"one":77,"two":72,"three":137}.get(key,-1):key(KEY_R,false)
 		a.tick(1./60.,true)
 		sample()
+		if key in ["one","two","three"]:
+			var feet=a.hero.feet
+			var slope=signf(dir.y)*3 if d%2 else 0.
+			check(feet[0].y==slope and feet[1].y==-slope and a.air.active and a.air.leading.dot(a.fx.ride_axis(dir))>.999,"mounted throughout "+key)
 	if key=="chain":check(a.chain==1,"link")
 	if key in ["one","two","three"]:check(a.waves.emitted==["","one","two","three"].find(key),key)
 	if key=="array":check(a.air.chord==3,"array")
 	if key=="fall":check(flight.impacts==1,"finish")
 	var worst=0.
 	for j in range(1,frames.size()):
+		if key in ["one","two","three"]:
+			for slot in range(8,11):
+				var prev=frames[j-1][slot]
+				var next=frames[j][slot]
+				var turn=Vector2(prev[2],prev[3]).angle_to(Vector2(next[2],next[3]))
+				spirit_turn=maxf(spirit_turn,absf(rad_to_deg(turn)))
 		var p=frames[j-1][7]
 		var q=frames[j][7]
 		if p.size() and q.size():
@@ -126,14 +140,15 @@ func run():
 	for k in 3:
 		for d in 8:
 			for key0 in ACTIONS:
-				if d%2 and key0 not in ["mount","pivot","glide"]:continue
+				if d%2 and key0 not in ["mount","pivot","glide","one","two","three"]:continue
 				book["%s_%d_%d"%[key0,k,d]]=play(key0,k,d)
 			print("TRACKS ",book.size()," failures=",failed)
 			await process_frame
 	var file=FileAccess.open(OS.get_environment("HDWORK").path_join("tracks.json"),FileAccess.WRITE)
 	file.store_string(JSON.stringify({"clips":names,"states":labels,"takes":book,"legacy":masks.keys()}))
 	file.close()
-	print("MAX TURN ",max_turn)
+	print("MAX TURN ",max_turn," spirits ",spirit_turn)
+	check(spirit_turn<90.,"no instant reversal on spirit return")
 	print("R15 BOOK ",book.size()," ",checks," failures=",failed," legacy ",masks.keys())
 	g.playing=false
 	g.leave(int(failed>0))

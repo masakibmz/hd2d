@@ -17,7 +17,11 @@ const png=p=>'data:image/png;base64,'+readFileSync(p).toString('base64');
 for(const name of ['air','boarding','currents']){
  art[name]=png(src+name+'.png');
  const table=JSON.parse(readFileSync(src+name+'.tres','utf8').split('metadata/clips = ')[1].split('\n')[0]);
- for(const [key,[offset,stamps]] of Object.entries(table))meta['cel_'+key]=[name,offset,stamps.length];
+ for(const [key,[offset,stamps,views]] of Object.entries(table)){
+  meta['cel_'+key]=[name,offset,stamps.length];
+  if(views===5)for(const [i,suffix] of ['_se','_ne'].entries())
+   meta['cel_'+key+suffix]=[name,offset+(2+i)*stamps.length,stamps.length];
+ }
 }
 art.steel=png(src+'steel.png');
 art.spirits=png('assets/sprites/tingming/lingjian.png');
@@ -36,15 +40,24 @@ const sheet=new Sheet(4096,128*Math.ceil(extra.length/32));
 extra.forEach((v,i)=>sheet.blit(v,(i%32)*128,(i>>5)*128));
 sheet.save(join(work,'legacy.png'));
 art.legacy=png(join(work,'legacy.png'));
-const labels={ride0:'青萍',ride1:'玄岳',ride2:'残红',bearingSE:'东南',bearingS:'南',bearingSW:'西南',bearingW:'西',bearingNW:'西北',bearingN:'北',bearingNE:'东北',glide:'加速',landing:'收剑',slip:'踏剑移形',ward:'回剑护身',draw:'悬剑凝气',wave:'出刃',rush:'踏浪惊鸿',relay:'迟剑',array:'起阵',rain:'落阵'};
+const draws={
+ draw:'一刃 · 独悬',wave:'一刃 · 点指',pair:'二刃 · 并起',split:'二刃 · 分送',
+ trio:'三刃 · 满蓄',press:'三刃 · 沉腕',home:'回锋归背',
+ firstS:'南 · 第一刃',secondS:'南 · 第二刃',holdS:'南 · 三刃齐',holdE:'东 · 三刃齐',
+ holdW:'西 · 三刃齐',holdN:'北 · 三刃齐',pointS:'南 · 起指',sweepS:'南 · 横分',pressS:'南 · 压腕'
+};
+const labels={ride0:'青萍',ride1:'玄岳',ride2:'残红',bearingSE:'东南',bearingS:'南',bearingSW:'西南',bearingW:'西',bearingNW:'西北',bearingN:'北',bearingNE:'东北',glide:'加速',landing:'收剑',slip:'踏剑移形',ward:'回剑护身',...draws,rush:'踏浪惊鸿',relay:'迟剑',array:'起阵',rain:'落阵'};
 for(const [k,title] of ['青萍','玄岳','残红'].entries())for(const [code,text] of Object.entries({depart:'离剑',hit:'破阵',receive:'接剑',link:'第二段'}))labels[code+k]=title+' · '+text;
 for(const [code,label] of Object.entries(labels)){
  const file=join(shots,code+'.png');
- const info=await sharp(file).webp({quality:91,smartSubsample:true}).toFile(root+'/图/'+code+'.webp');
+ const dest=root+'/图/'+code+'.webp';
+ const info=process.env.HD_GESTURES && !(code in draws)
+    ?await sharp(dest).metadata()
+    :await sharp(file).webp({quality:91,smartSubsample:true}).toFile(dest);
  if(info.width!==1920||info.height!==810)throw Error(code);
  pics.push([code,label]);
 }
-if(Object.keys(json.takes).length!==228)throw Error('incomplete sampler');
+if(Object.keys(json.takes).length!==264)throw Error('incomplete sampler');
 const payload=JSON.stringify({...json,meta:{...legacy,...meta},art,pics});
 const page=readFileSync('tools/verify/r15_book.html','utf8').replace('/*BOOK*/null',()=>payload);
 writeFileSync(root+'/御剑图录.html',page);

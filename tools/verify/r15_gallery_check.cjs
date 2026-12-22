@@ -15,6 +15,11 @@ const path=require('node:path');
  await page.click('#next');
  const checked=await page.evaluate(()=>{
   if(playing)throw Error('pause');
+  if(move()!=='three'||$('dir').value!=='2')throw Error('open on south hold');
+  seek(108);
+  if(!$('status').textContent.includes('悬剑 3'))throw Error('three spirits ready');
+  if(!$('shots').value.startsWith('holdS'))throw Error('south photo');
+  seek(0);
   let n=0;
   for(const name of Object.keys(data.takes)){
    const [action,k,d]=name.split('_');
@@ -25,13 +30,19 @@ const path=require('node:path');
     const [key,id]=cel(r);
     if(!art[key]||id<0||id>=art[key].height/128*32)throw Error(name+' '+id);
    }
+   if(['one','two','three'].includes(action)){
+    const n=['','one','two','three'].indexOf(action);
+    const lit=r=>r.slice(8,11).filter(v=>v[4]&2).length;
+    if(!take.every(r=>r[7].length===5)||Math.max(...take.map(lit))!==n)throw Error('invalid blade ownership '+name);
+    if(take.at(-1)[13]?.[1]||lit(take.at(-1)))throw Error('not home '+name);
+   }
    seek(23);$('cel').click();
    if(!$('art').disabled){$('art').click();paint();$('art').click()}
    n++;
   }
   return n;
  });
- assert.equal(checked,228);
+ assert.equal(checked,264);
  await page.selectOption('#school',{index:1});
  await page.selectOption('#move','chain');
  await page.selectOption('#dir','0');

@@ -47,9 +47,9 @@ const actions={
  mount:['起飞与收剑','空格起剑，再按空格。背后三把灵剑不离位。','ride'],
  glide:['加速与停剑','观察衣摆受风、两脚接触剑面和停步时的余势。','glide'],
  pivot:['转向与折返','两次反向输入。剑尖沿镜头投影转向，斜行两脚有前后深度。','bearingNE'],
- one:['悬剑凝气 · 一刃','无盾长按平 A。脚下实剑先绕到身前，三把灵剑留在背上。','draw'],
- two:['悬剑凝气 · 二刃','有盾，第二刃亮后松手。实剑先走，随后一把灵剑。','wave'],
- three:['悬剑凝气 · 三刃','有盾满蓄。三次指诀依次送剑，最后一刃稍迟。','wave'],
+ one:['悬剑凝气 · 一刃','无盾时随机引出一把背剑。双足不动，收指到胸前，再向前一点。','draw'],
+ two:['悬剑凝气 · 二刃','有盾，第二刃亮后松手。先向斜上方送剑，再横过胸前，低指送出第二剑。','pair'],
+ three:['悬剑凝气 · 三刃','满蓄时三把灵剑都已离背。连指两剑，再提诀过眉、沉腕压出第三剑。实剑始终承脚。','trio'],
  evade:['踏剑移形','闪避。人离剑，剑走外弧，回到双足下。','slip'],
  guard:['回剑护身','按住格挡再松开。这里演示未受击时的起落。','ward'],
  rush:['御剑 2 · 踏浪','实剑随人掠阵，背剑沿不同的弧线追斩。','rush'],
@@ -75,7 +75,7 @@ function cel(row){
  return [name,start+((face===3?1:face)+style*3)*n+f,face===3,key,f,n];
 }
 function load(reset=true){
- const key=move(),all=['pivot','glide','mount'].includes(key);
+ const key=move(),all=['pivot','glide','mount','one','two','three'].includes(key);
  let d=Number($('dir').value)||0;
  if(!all&&d%2)d=(d+7)%8;
  $('dir').replaceChildren(...dirs.flatMap((v,i)=>all||!(i%2)?[new Option(v,i)]:[]));$('dir').value=d;
@@ -99,7 +99,7 @@ function load(reset=true){
  }
  let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
  scale=Math.min(4.4,1360/(x1-x0+36),508/(y1-y0+18));ox=740-(x0+x1)*scale/2;oy=292-(y0+y1)*scale/2;
- const photo=['ride','hit','link'].includes(pic)?pic+school():pic;
+ const photo=key==='three'&&d%2===0?['holdE','holdS','holdW','holdN'][d/2]:['ride','hit','link'].includes(pic)?pic+school():pic;
  $('shots').value=photo;showPhoto();paint()
 }
 function blade(v,id){
@@ -139,7 +139,9 @@ function paint(){
  ctx.drawImage(art[name],(n%32)*128,(n>>5)*128,128,128,-64,-93,128,128);ctx.restore();
  blades.forEach((v,i)=>{if(v[4]&1)blade(v,i)});ctx.restore();
  $('phase').textContent=(phases[data.states[r[3]]]||'行剑')+'　'+(num+1)+' / '+len;
- $('status').textContent='采样 '+(index+1)+' / '+take.length+'　·　'+key.replace('cel_','');
+ const lit=blades.slice(1).filter(v=>v[4]&2).length,flying=r[13]?.[1]??0;
+ const location=['one','two','three'].includes(move())?'背负 '+(3-lit-flying)+'　悬剑 '+lit+'　飞行 '+flying:'';
+ $('status').textContent='采样 '+(index+1)+' / '+take.length+'　·　'+(location||key.replace('cel_',''));
  $('line').value=index;$('stamp').textContent=(index/60).toFixed(3)+' / '+(take.length/60).toFixed(2)+' 秒'
 }
 function setPlay(v){playing=v;$('play').textContent=v?'暂停':'播放';clock=0}
@@ -172,7 +174,7 @@ async function init(){
   const actions={' ':() =>setPlay(!playing),ArrowLeft:()=>seek(index-1),ArrowRight:()=>seek(index+1),ArrowUp:()=>rotate('move',-1),ArrowDown:()=>rotate('move',1)};
   if(actions[e.key]){e.preventDefault();actions[e.key]()}
  };
- load();requestAnimationFrame(tick)
+ $('move').value="three";$('dir').add(new Option("南",2));load();requestAnimationFrame(tick)
 }
 init().catch(e=>{$('tip').textContent='图录加载失败　'+e.message;console.error(e)})
 </script></html>
