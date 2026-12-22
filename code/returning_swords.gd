@@ -23,6 +23,9 @@ class Blade extends MeshInstance3D:
 	var length0=1.
 	var travel=0.
 	var draw_time=0.
+	var airborne_cast=false
+	var seat=-1
+	var spread=0.
 	var chase_from=Vector3.ZERO
 	var chasing=false
 	var angle=0.
@@ -148,6 +151,8 @@ func dock_all():
 		var b=blades[i]
 		b.settling_time=1.
 		b.draw_time=0.
+		b.seat=-1
+		b.spread=0.
 		b.chasing=false
 		b.face=-1
 		b.pivot_time=1.
@@ -179,17 +184,18 @@ func prepare(limit:int):
 			order.push_front(picked)
 
 func due(actor,slot:int)->float:
-	if slot==3 or actor.state!="charge":return INF
-	var j=order.find(slot)+int(actor.air.mode=="summon")
+	if actor.state!="charge":return INF
+	var j=order.find(slot)
 	if j>=actor.charge_limit:return INF
 	return maxf(0.,actor.EDGES[j]-actor.elapsed)
 
 func launch(actor,w):
-	var i=order[w.ordinal-int(actor.air.mode=="edict")]
+	var i=order[w.ordinal]
 	if actor.charge_limit==1:last_single=i
 	var b=blades[i]
 	w.slot=i
 	b.flight=w
+	b.airborne_cast=actor.air.mode=="edict"
 	b.chasing=false
 	b.pulse=0.
 	b.takeoff=b.global_position+b.global_basis.y*POINT
@@ -334,7 +340,13 @@ func _fly(actor,b:Blade,dt:float):
 			b.turned=true
 		var at=_inbound(actor,b,w) if w.returning else _outbound(actor,b,w)
 		var v=at-b.previous
-		if v.length_squared()>.000001:
+		if b.airborne_cast:
+			# The tip can reverse on the spot. Let the guard complete its
+			# turn around the tip before the last third seats on the back.
+			var aim=b.angle if w.back>=.64 else atan2(-v.x,v.dot(UP))
+			if w.back>=.64 or v.length_squared()>.000001:
+				b.heading=rotate_toward(b.heading,aim,dt*36.)
+		elif v.length_squared()>.000001:
 			var tangent=atan2(-v.x,v.dot(UP))
 			b.heading=lerp_angle(b.heading,tangent,1.-exp(-dt*81.))
 		b.previous=at
@@ -346,7 +358,7 @@ func _fly(actor,b:Blade,dt:float):
 	# Return into the moving socket at full opacity. Leave the same slot in
 	# flight until sword_waves docks it; even a near hit has just one blade.
 	var join=smoothstep(.64,1.,w.back)
-	var heading=lerp_angle(b.heading,b.angle,join)
+	var heading=b.heading if b.airborne_cast else lerp_angle(b.heading,b.angle,join)
 	var scale0=lerpf(lerpf(b.length0,.74,smoothstep(.0,.082,w.age)),b.length0,join)
 	var center=b.previous-UP.rotated(VIEW,heading)*POINT*scale0
 	_place(b,center,heading,scale0,1.-join,1.,w.slot,1.-join)
@@ -380,6 +392,15 @@ const ORBIT=[
 	[[-10,-64,-103,25,-72,12,-72,false],[-14,10,-69,67,-8,39,30,true],[58,-24,-83,59,-61,75,-38,false]]
 ]
 
+# The low R14 orbit would cut through the board. Frame the collar and
+# waist instead. Row order is release order, independent of the chosen slot.
+const SKY_ORBIT=[
+	[[32,-25,-152,26,-56,45,-40,true],[-38,-26,155,-26,-49,-46,-49,false],[-6,-64,101,24,-72,-30,-80,false]],
+	[[31,-17,77,-7,-59,18,-40,true],[-44,-28,105,-58,-48,-56,-19,false],[13,-62,106,-14,-60,-5,-81,false]],
+	[[-32,-24,-33,-27,-52,-50,-27,true],[35,-30,25,11,-58,48,-48,false],[-22,-59,61,-24,-65,-40,-70,false]],
+	[[-31,-17,-77,7,-59,-18,-40,true],[44,-28,-105,58,-48,56,-19,false],[-13,-62,-106,14,-60,5,-81,false]]
+]
+
 func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	var face:int=actor.hero.look
 	var row=ORBIT[face][i]
@@ -393,13 +414,20 @@ func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	if actor.hero.clip in [&"walk",&"walk_armed",&"run",&"run_armed",&"reverse",&"reverse_armed",&"brake",&"brake_armed"]:
 		origin+=Vector2(actor.hero.hip.x*(-1. if actor.hero.flip_h else 1.)*.68,clampf(actor.hero.hip.y+19.,-3.,3.))
 	var holding=actor.state=="charge" or (actor.state=="prime" and not actor.flight.hover)
-	if holding and actor.air.mode=="summon":
-		# One real sword first. Unqualified spirits never leave their sockets.
-		var tier=order.find(i)+1
-		if tier<actor.charge_limit:
-			var ratio=smoothstep(actor.EDGES[tier-1],actor.EDGES[tier],actor.elapsed)
-			b.draw_time=lerpf(DEPART[i],SEAT[i],ratio)
-		else:b.draw_time=0.
+	var aerial=actor.air.mode in ["summon","edict"]
+	if aerial and lit and not b.flight:
+		b.seat=order.find(i)
+		b.spread=move_toward(b.spread,1.,dt/(.145 if holding else .09))
+	elif b.flight or (holding and not aerial):
+		b.seat=-1
+		b.spread=0.
+	elif b.seat>=0:
+		b.spread=move_toward(b.spread,0.,dt/.17)
+		if b.spread<=0.:b.seat=-1
+	if b.seat>=0:
+		row=SKY_ORBIT[face][b.seat]
+		b.draw_time=lerpf(DEPART[i],SEAT[i],b.spread)
+	elif aerial:b.draw_time=0.
 	elif holding and actor.charge_limit==1 and i==order[0]:
 		# A single note must seat even the slowest of the three by its first edge.
 		var progress=clampf((actor.elapsed-DEPART[0])/(actor.EDGES[0]-DEPART[0]),0.,1.)
@@ -418,6 +446,7 @@ func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	var front=face==2 or (face==3 and i!=1) or (face==1 and i!=2)
 	if travel>=(.76 if row[1]>0 and face!=0 else .62):front=row[7]
 	var size=lerpf(LONG[i],37.5 if face==2 and i==0 else 39.5,travel)*actor.hero.pixel_size
+	if b.seat>=0:size=lerpf(LONG[i],[34.,36.,32.][b.seat],travel)*actor.hero.pixel_size
 	var offset=(X*p.x-UP*p.y)*actor.hero.pixel_size+VIEW*(.39 if front else -.12)
 	if b.face>=0 and b.face!=face:
 		b.turn_offset=b.offset-offset
@@ -530,7 +559,7 @@ func _rain(actor,b:Blade,i:int,dt:float)->bool:
 	return true
 
 func _rest(actor,b:Blade,i:int,dt:float):
-	var j=order.find(i)+int(actor.air.mode in ["summon","edict"])
+	var j=order.find(i)
 	var charging=actor.state=="charge"
 	var cutting=actor.state=="wave" and actor.wave_cuts<actor.charge_echo
 	var lit=(charging and actor.charge>j) or (cutting and actor.charge_echo>j and actor.wave_cuts<=j)
@@ -539,7 +568,7 @@ func _rest(actor,b:Blade,i:int,dt:float):
 		b.show()
 		_fly(actor,b,dt)
 		return
-	if _pass(actor,b,i,dt):return
+	if b.seat<0 and _pass(actor,b,i,dt):return
 	if lit and not b.was_lit:b.pulse=1.
 	b.was_lit=lit
 	b.pulse=maxf(0.,b.pulse-dt*4.92)

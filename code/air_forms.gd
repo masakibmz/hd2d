@@ -1,6 +1,6 @@
 extends RefCounted
-## The physical sword travels between sheath, sole and palm. Its wave has
-## its own handle, outside the three spirit slots. No fourth back sword.
+## Only break, dodge, guard, rush and array may displace the real sword.
+## The lead spirit's flight still times the input buffer after a release.
 const CUT=["pierce","quarry","petal"]
 const CONTACT=[.237,.332,.216]
 const CATCH=[.474,.487,.458]
@@ -10,15 +10,9 @@ const VIEW=Vector3(0.,.55919290,.82903757)
 const X=Vector3.RIGHT
 const Y=Vector3.UP
 var mode=""
-const REAL=3
-var wave
+var lead_wave
+var shielded_draw=false
 var caught=false
-var release_pos=Vector3.ZERO
-var turn_pos=Vector3.ZERO
-var turning=false
-var return_heading=0.
-var last=Vector3.ZERO
-var suspended=0.
 var school=0
 var pending_style=-1
 var origin=Vector2.ZERO
@@ -41,8 +35,7 @@ var active=false
 const RAIN=[.463,.562,.665]
 var pupils=[]
 var pursuit=[]
-var pickup=0.
-var foot_wave=false
+var return_lock=0.
 var chord=0
 var falling=0.
 var transition=0.
@@ -53,20 +46,18 @@ var release_early=false
 
 func reset():
 	mode=""
-	wave=null
+	lead_wave=null
 	falling=0.
 	transition=0.
 	lead_out=false
 	queued_space=false
 	caught=false
-	suspended=0.
 	recall=0.
 	active=false
 	restore=false
 	pupils.clear()
 	pursuit.clear()
-	pickup=0.
-	foot_wave=false
+	return_lock=0.
 
 func scabbard(a):
 	var side=1. if a.hero.look!=3 else -1.
@@ -93,20 +84,17 @@ func relax(a):
 	restore=true
 
 func update(a,dt):
-	pickup=maxf(0.,pickup-dt)
-	if queued_space and mode=="" and not wave and pickup<=0. and a.state=="idle":
+	return_lock=maxf(0.,return_lock-dt)
+	if queued_space and mode=="" and not lead_wave and return_lock<=0. and a.state=="idle":
 		queued_space=false
 		a.toggle_ride()
 	if mode=="" and recall>0. and falling>0. and not a.riding():
 		a.arc_height=falling*smoothstep(0.,.21,recall)
 		if recall<=dt:a.arc_height=0.
-	if pending_style>=0 and mode=="" and recall<=0. and not wave:
+	if pending_style>=0 and mode=="" and recall<=0. and not lead_wave:
 		var style=pending_style
 		pending_style=-1
 		a.equip(style)
-	if wave:
-		suspended+=dt
-	else:suspended=0.
 	if mode in ["rush","array"] and a.state!="flight":mode=""
 	if mode=="slip" and a.state!="dash":mode=""
 	if mode=="ward" and a.state!="guard":
@@ -120,7 +108,7 @@ func update(a,dt):
 func gate(a):
 	if mode=="slip":return a.elapsed<.286
 	if mode=="ward":return a.elapsed<.116 or a.catch_time<.133
-	if wave!=null or pickup>.065:return true
+	if lead_wave!=null or return_lock>.065:return true
 	return false
 
 func take(a,key):
@@ -162,8 +150,10 @@ func take(a,key):
 			a._aim(5.7,true)
 			a.state="prime"
 			a.notes=0
-			a.swords.prepare(3)
-			a._draw_limit=mini(3,1+mini(a.swords.count,a.swords.docked())) if a.shield>0. else 1
+			shielded_draw=a.shield>0.
+			var available=mini(a.swords.count,a.swords.docked())
+			a._draw_limit=mini(3 if shielded_draw else 1,available)
+			a.swords.prepare(a._draw_limit)
 			mode="summon"
 			if not a.intent.primary:release(a)
 		"guard","parry":
@@ -201,9 +191,15 @@ func rain(a):
 		if a.ending():return
 
 func release(a):
+	if a.charge_limit==0 and a.elapsed>=a.Intent.TAP:
+		mode=""
+		a.state="idle"
+		a.busy=false
+		a.elapsed=0.
+		a.intent.primary=0
+		return
 	if a.charge>0:
 		mode="edict"
-		foot_wave=false
 		var altitude=a.arc_height
 		a._discharge()
 		a.arc_height=altitude
@@ -294,25 +290,20 @@ func pose(a,h):
 	if restore and recall>0. and mode=="" and a.riding():
 		h.exposure("unfold",.21-recall,face)
 		return true
-	if pickup>0. and mode=="" and a.riding():
-		h.exposure("pickup",.16-pickup,face)
-		return true
-	if wave and mode=="" and a.riding():
-		h.exposure("orbit",fposmod(suspended,.84),face)
-		return true
 	match mode:
 		"cut":
 			if lead_out and caught:h.exposure("receive",t-CATCH[school],face)
 			elif release_early and t<.179:h.exposure("recut",t-.11,face)
 			else:h.exposure(CUT[school],t,face)
 		"summon":
-			if t<.396:h.exposure("summon",t,face)
-			else:h.exposure("orbit",fposmod(t-.396,.84),face)
-		"edict":
-			# A short release peels away into the returning cuff.
-			var last_cut=a.last_cut()
-			if t<last_cut+.045 or a.charge_echo==3:h.exposure("edict",t,face)
-			else:h.exposure("withdraw",(t-last_cut-.045)*(.14/(maxf(.419,last_cut+.185)-last_cut-.045)),face)
+			if a.charge_limit==0:return false
+			if a.charge==0:h.mounted_gesture(a,"summon",t)
+			elif a.charge<a.charge_limit:
+				h.mounted_gesture(a,"open_pair" if a.charge==1 else "open_three",t-a.EDGES[a.charge-1])
+			else:
+				var held=fposmod(t-a.EDGES[a.charge_limit-1],.864)
+				h.mounted_gesture(a,"hold%d"%a.charge_limit,held)
+		"edict":h.mounted_gesture(a,"send%d"%a.charge_echo,t)
 		"ward":
 			if a.catch_time<.2:h.exposure("riposte",a.catch_time,face)
 			else:h.exposure("ward",t if t<.255 else .215+fposmod(t,.11),face)
@@ -321,7 +312,7 @@ func pose(a,h):
 	return true
 
 func controls(a):
-	return a.riding() or mode!="" or recall>0. or a.flight.hover or wave!=null
+	return a.riding() or mode!="" or recall>0. or a.flight.hover
 
 func visible(a):
 	return controls(a) and a.swords!=null
@@ -341,9 +332,7 @@ func place(a,seat,dir,length0):
 	leading=dir
 	size=length0
 	active=true
-	if wave:
-		fly(a)
-		return
+	if mode in ["summon","edict"]:return
 	if recall>0.:
 		var u=smoothstep(0.,.21,recall)
 		if not restore:
@@ -399,13 +388,6 @@ func place(a,seat,dir,length0):
 			var at=body+UP*.8+front*(.77+rip*.72)+VIEW*.42
 			if absf(a.facing.y)>.77:at=body+UP*.81+X*.32+front*.18+VIEW*(.44 if a.facing.y>0 else -.14)
 			_bend(at,aim,smoothstep(0.,.13,t),1.62)
-		"summon","edict":
-			var u=smoothstep(.157,.396,t) if mode=="summon" else float(not foot_wave)
-			var at=body+front*1.15+UP*(.88+.061*sin(a.cycle*5.))
-			if absf(a.facing.y)>.77:at=body+X*.82+UP*.81+front*.31
-			_bend(at,front,u,1.55)
-			center+=VIEW.cross(front)*.57*sin(PI*u)
-			leading=leading.rotated(VIEW,TAU*u)
 		"rush":
 			var u=smoothstep(.015,.36,t)
 			center-=front*sin(TAU*u)*.67+UP*sin(PI*u)*.43
@@ -426,49 +408,11 @@ func place(a,seat,dir,length0):
 		leading=leading.rotated(VIEW,TAU*clampf((time-.18)/.722,0.,1.))
 	if transition>0.:_bend(start_at,start_axis,smoothstep(0.,.109,transition),start_size)
 
-func launch(a,w):
-	wave=w
-	foot_wave=true
-	w.slot=REAL
-	turning=false
-	return_heading=0.
-	snapshot()
-	release_pos=center
-	last=center
-	a.fx.breach(center,leading,0)
-
-func fly(a):
-	var w=wave
-	var target=a._eye(w.p,.88)
-	if w.returning:
-		if not turning:
-			turning=true
-			turn_pos=last
-		var u=w.back
-		target=turn_pos.lerp(target,smoothstep(0.,.21,u))+UP*.92*sin(PI*u)
-		var home=1.-smoothstep(.55,1.,u)
-		var forward=a.fx.ride_axis(w.axis)
-		var turn=PI*smoothstep(0.,.29,u)
-		# Two half turns, eased into the actual current heading of the rider.
-		return_heading+=angle_difference(return_heading,forward.signed_angle_to(leading,VIEW))
-		var landing=TAU+return_heading
-		var angle=lerpf(landing,turn,home)
-		_bend(target,-forward,home,1.24)
-		leading=forward.rotated(VIEW,angle)
-	else:
-		var u=smoothstep(0.,.087,w.age)
-		target+=UP*.33*sin(PI*minf(w.age/.35,1.))
-		center=release_pos
-		leading=start_axis
-		size=start_size
-		_bend(target,a.fx.ride_axis(w.axis),u,1.34)
-	last=center
-
 func trace(a,dt):
 	transition=maxf(0.,transition-dt)
 	recall=maxf(0.,recall-dt)
 	var b=a.swords.trail
-	if active and (mode in ["cut","rush","array","slip"] or wave or recall>0.):
+	if active and (mode in ["cut","rush","array","slip"] or recall>0.):
 		if dt>0.:a.swords._trace(b,center+leading*size*.31,.118)
 		a.swords._wake(a,b,0.,.86,0)
 	else:

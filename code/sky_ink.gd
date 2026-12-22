@@ -130,7 +130,7 @@ func _rider(a,f,t):
 	var amount=1. if a.swords else part
 	var pressure0=clampf(a.ride_wind*.47+a.ride_turn*.33+absf(a.ride_surge)+sin(PI*part)*.8,0.,1.)
 	_sword(tip,leading,length,amount,style,7,Shape.RIDE,pressure0)
-	if amount<.01 or a.air.mode!="" or a.air.recall>0. or a.air.wave:return
+	if amount<.01 or a.air.mode!="" or a.air.recall>0.:return
 	var tail=tip-leading*length*.962
 	var speed=a.ride_wind
 	var gain=amount*part*(.33+.48*speed+.19*pressure0)

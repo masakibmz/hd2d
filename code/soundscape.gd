@@ -184,10 +184,10 @@ func _register_blades():
 func _draw_wind(actor,menu):
 	# Follow the current draw. A tap never starts the bed. Seeking past
 	# the tap window keeps the two swells aligned with the live notes.
-	if menu or not actor.enabled or actor.state!="charge":
+	if menu or not actor.enabled or actor.state!="charge" or actor.charge_limit==0:
 		if wind.playing:wind.stop()
 		return
-	var single=actor.charge_limit==1
+	var single=actor.single_note()
 	var stream=effects["pofeng/%d_"%actor.fx.style+("single" if single else "charge")][0]
 	if wind.stream==stream and wind.playing:return
 	wind.stream=stream

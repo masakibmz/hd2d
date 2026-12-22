@@ -384,7 +384,7 @@ func turn_toward(target:Vector2):
 func equip(index:int):
 	# This is paint only. In particular do not reset an active wave,
 	# the three shoulder slots or the charge qualification.
-	if air.mode!="" or air.recall>0. or air.wave:
+	if air.mode!="" or air.recall>0. or air.lead_wave:
 		air.pending_style=index
 		return
 	fx.style=index
@@ -869,6 +869,9 @@ func _step_length():
 	if sprint_time>=1.2:return 2.10
 	return Motion.RUN if speed.length()>4. else Motion.JOG
 
+func single_note():
+	return not air.shielded_draw if air.mode=="summon" else charge_limit==1
+
 func _charge_value():
 	if state in ["prime","charge"]:
 		if charge>=charge_limit:return float(charge_limit)
@@ -958,7 +961,7 @@ func command(action:String,source=1):
 	if air.mode=="cut":
 		intent.lifetime=maxf(intent.lifetime,air.CATCH[air.school]+.19-elapsed)
 		return
-	if air.wave:
+	if air.lead_wave:
 		intent.lifetime=maxf(intent.lifetime,1.42)
 	if state=="flight":
 		# A fresh tap always gets one link. Releasing a hold never
@@ -1127,7 +1130,7 @@ func _grant_shield():
 
 func _begin_form(act,kind):
 	_aim(WAVE_AIM if act=="wave" else 5.3 if act=="thrust" else 3.24,act!="swing")
-	_draw_sword()
+	if air.mode!="edict":_draw_sword()
 	holding=false
 	hold=0.
 	state=act
@@ -1218,7 +1221,7 @@ func riding():
 	return ride_requested or ride_height>0.
 
 func toggle_ride():
-	if air.mode in ["edict","rush","slip"] or air.wave or air.pickup>0.:
+	if air.mode in ["edict","rush","slip"] or air.lead_wave or air.return_lock>0.:
 		air.queued_space=not air.queued_space
 		return
 	if sit or busy or state!="idle" or flight.heart>0. or flight.coda or not swords:return
@@ -1260,6 +1263,12 @@ func _free_move(dt):
 	if riding():
 		ride_height=move_toward(ride_height,1. if ride_requested else 0.,dt/(.296 if ride_requested else .333))
 		arc_height=smoothstep(0.,1.,ride_height)*(1.15+.07*sin(cycle*4.7))
+		if air.mode=="summon" and charge_limit>0:
+			# Settle both the rider and the blade together. The free hand
+			# rises through the three notes while the feet stay still.
+			var press=smoothstep(.075,.24,elapsed)
+			arc_height=lerpf(arc_height,1.07+.022*sin(cycle*4.7),press)
+			arc_height-=.064*press*(1.-smoothstep(.24,.45,elapsed))
 		if not charging and not holding:target_speed=Motion.RIDE_SPEED if ride_requested else Motion.JOG_SPEED
 		if not riding():
 			armed=false
@@ -1322,6 +1331,9 @@ func _tick_form(dt):
 	var dir=_movement()
 	var duration=DURATION[swing]
 	if state=="wave":duration=maxf(duration,last_cut()+.185)
+	if air.mode=="edict":
+		var settle=smoothstep(duration-.14,duration,t)
+		arc_height=lerpf(1.07+.022*sin(cycle*4.7),1.15+.07*sin(cycle*4.7),settle)
 	if t<gap*.45:
 		if duel and pos.distance_to(enemy_pos)<3.41:
 			facing=facing.slerp(_toward(pos,enemy_pos),1.-exp(-dt*18.))
@@ -1440,8 +1452,8 @@ func _tick_hero(dt):
 			charge_flash=1.
 		# Only the live draw can trigger a note. No delayed callbacks survive
 		# a release, a cancelled action or a change of district.
-		var single=charge_limit==1
-		if notes<(1 if single else 2) and elapsed>=(EDGES[0] if single else NOTES[notes]):
+		var single=single_note()
+		if charge_limit>0 and notes<(1 if single else 2) and elapsed>=(EDGES[0] if single else NOTES[notes]):
 			_blade_sound(fx.style,"note",notes,_eye(pos))
 			notes+=1
 	elif intent.secondary and not holding:_block(false)
@@ -1536,8 +1548,9 @@ func _launch_wave(w):
 	# Play one acoustic attack at each real launch, never while merely queued.
 	var j=w.ordinal
 	w.style=fx.style
-	if air.mode=="edict" and j==0:air.launch(self,w)
-	elif swords:swords.launch(self,w)
+	if swords:swords.launch(self,w)
+	# Keep the original input lock until the first return, independent of the mount.
+	if air.mode=="edict" and j==0:air.lead_wave=w
 	if swords and not w.deflected:
 		var turn=[0,3,1][j]
 		if fx.sheets:fx.sheets.slash(_point(pos),w.axis,turn)
@@ -2029,7 +2042,7 @@ func tick(dt:float,active:bool):
 	enabled=active
 	# Story districts that only allow travelling must not acquire the mountain
 	# ground kit just because the player used Space once.
-	if ride_only and not riding() and air.mode=="" and not air.wave and air.recall<=0.:
+	if ride_only and not riding() and air.mode=="" and not air.lead_wave and air.recall<=0.:
 		set_swords(false)
 		if not swords:ride_only=false
 	if swords_requested!=(swords!=null):set_swords(swords_requested)

@@ -74,9 +74,10 @@ export function bake(name,clips,styles){
  const dest='assets/sprites/r15';
  mkdirSync(dest,{recursive:true});
  const points=[],table={},cells=[];
- for(const [key,{times,paint}] of Object.entries(clips)){
+ for(const [key,{times,paint,views=3}] of Object.entries(clips)){
    table[key]=[cells.length,times];
-   for(let k=0;k<styles;k++)for(let f=0;f<3;f++){
+   if(views!==3)table[key].push(views);
+   for(let k=0;k<styles;k++)for(let f=0;f<views;f++){
      const hashes=new Set();
      for(const [i,t] of times.entries()){
        const {pic,marks:m}=paint(k,f,i);

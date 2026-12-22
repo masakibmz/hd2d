@@ -119,10 +119,10 @@ func _home(owner,w:Wave,dt:float,due:float)->bool:
 				owner._return_contact((next-w.p).normalized(),post,w)
 	w.p=next
 	if u<.99999:return true
-	if w.slot==3:
-		owner.air.wave=null
-		owner.air.pickup=.16 if owner.riding() else 0.
-	else:owner.swords.dock(w.slot)
+	owner.swords.dock(w.slot)
+	if owner.air.lead_wave==w:
+		owner.air.lead_wave=null
+		owner.air.return_lock=.16 if owner.riding() else 0.
 	if owner.swords.docked()==3 and not awaiting_cut():
 		owner.sound.emit("sheathe",owner._eye(owner.pos),-16.)
 	recalled+=1

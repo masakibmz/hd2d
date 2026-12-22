@@ -57,7 +57,8 @@ func _mount_cels(marks:Dictionary,sheet:Texture2D,data:Resource,styles:int):
 		var stamps=PackedInt32Array(clips[key][1])
 		var ids=[]
 		exposures[key]=stamps
-		for row in 3*styles:
+		var views=int(clips[key][2]) if clips[key].size()==3 else 3
+		for row in views*styles:
 			var id=StringName("cel_%s_%d"%[key,row])
 			ids.append(id)
 			_mounted.add_animation(id)
@@ -69,6 +70,12 @@ func _mount_cels(marks:Dictionary,sheet:Texture2D,data:Resource,styles:int):
 				cel.atlas=sheet
 				cel.region=Rect2((n%32)*128,(n>>5)*128,128,128)
 				_mounted.add_frame(id,cel)
+		if views==5:
+			for j in 2:
+				var slope=key+["_se","_ne"][j]
+				exposures[slope]=stamps
+				painted["cel_"+slope]=[ids[0],ids[3+j],ids[2]]
+			ids.resize(3)
 		painted["cel_"+key]=ids
 
 func exposure(key:String,t:float,face:int):
@@ -268,6 +275,14 @@ func _cleave(t:float,face:int,count:int,beats):
 			var turn=(u-beats[1])/(beats[2]-beats[1])
 			_select(&"cleave",4+mini(5,floori(turn*6.)),face)
 	else:_select(&"cleave",10+mini(2,floori((u-beats[2])/.064)),face)
+
+# Use the projected blade heading during a pivot, not the new target
+# direction. The additional two side rows match the depth of the boots.
+func mounted_gesture(c,key:String,t:float):
+	var dir=c.ride_dir
+	if absf(dir.x)>.41 and absf(dir.y)>.37:
+		exposure(key+("_se" if dir.y>0. else "_ne"),t,1 if dir.x>0. else 3)
+	else:exposure(key,t,c._dir_index(dir))
 
 func hero_pose(c):
 	var t:float=c.elapsed

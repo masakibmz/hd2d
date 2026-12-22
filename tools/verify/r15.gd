@@ -46,13 +46,13 @@ func chain():
 		key(KEY_R,true)
 		sim(a.EDGES[n-1]+.018)
 		check(a.charge==n and a.air.mode=="summon","earned "+str(n))
-		check(a.swords.blades.filter(func(b):return b.was_lit).size()==n-1,"only extra spirits light")
-		if n==1:check(a.swords.blades.all(func(b):return b.travel==0.),"all three remain on back")
+		check(a.swords.blades.filter(func(b):return b.was_lit).size()==n,"one spirit for each edge")
+		if n==1:check(a.swords.blades.filter(func(b):return b.travel==0.).size()==2,"other two remain on back")
 		key(KEY_R,false)
 		sim(.14)
-		check(a.air.wave!=null and a.air.wave.slot==3 and a.swords.docked()==3,"real sword leads")
+		check(a.air.lead_wave!=null and a.air.lead_wave.slot==a.swords.order[0] and a.swords.docked()==2,"first spirit launches")
 		sim(2.1)
-		check(a.waves.emitted==n and a.waves.recalled==n and a.air.wave==null and a.riding() and a.air.active,"recall "+str(n))
+		check(a.waves.emitted==n and a.waves.recalled==n and a.air.lead_wave==null and a.riding() and a.air.active,"recall "+str(n))
 	ride()
 	tap(KEY_SHIFT)
 	sim(.117)
@@ -86,10 +86,10 @@ func reserves():
 		a._grant_shield()
 		key(KEY_R,true)
 		sim(1.29)
-		check(a.charge==mini(3,available+1),"available blade limit")
+		check(a.charge==available,"available blade limit")
 		key(KEY_R,false)
 		sim(2.3)
-		check(a.waves.recalled==mini(3,available+1) and a.swords.docked()==3,"no duplicated waves")
+		check(a.riding() and a.waves.recalled==available and a.swords.docked()==3,"no duplicated waves")
 		tap(KEY_2)
 		sim(1.11)
 		check(a.riding() and flight.late==3 and a.air.pursuit.size()==available,"relay")
@@ -111,13 +111,103 @@ func reserves():
 	sim(.15)
 	tap(KEY_SPACE)
 	sim(1.74)
-	check(not a.riding() and a.air.wave==null,"space queued over returning sword")
+	check(not a.riding() and a.air.lead_wave==null,"space queued over returning sword")
 	ride()
 	tap(KEY_SHIFT)
 	sim(.057)
 	tap(KEY_R)
 	sim(.36)
 	check(a.air.mode=="cut","air input after dodge")
+
+var chimes=[]
+var cuts=[]
+
+func record(id,_at,_gain):
+	if not id.begins_with("pofeng/"):return
+	if "_note" in id:chimes.append(a.elapsed)
+	if "_cut" in id:cuts.append(a.elapsed)
+
+func support():
+	var rig=a.air
+	var dir=a.fx.ride_axis(a.ride_dir)
+	var sole=Vector3(a.pos.x,a.ground_y+.047+a.arc_height,a.pos.y)
+	var gap=sole-rig.center
+	var above=gap.dot(rig.UP)-gap.dot(dir)*dir.dot(rig.UP)
+	var depth=[.031,.049,.027][a.fx.style]*rig.size*(1.-pow(dir.dot(rig.UP),2.))
+	check(a.riding() and rig.active and rig.leading.dot(dir)>.9999 and absf(above-depth)<.001 and absf(gap.dot(dir))<rig.size*.4,"feet over the real blade")
+	check(a.hero.feet[0].y==0 and a.hero.feet[1].y==0,"both boots remain planted")
+
+func suspension():
+	a.sound.connect(record)
+	a.swords.pick_rng.seed=148
+	for cap in [0,1,2,3]:
+		a.swords.count=cap
+		ride()
+		a._grant_shield()
+		chimes.clear()
+		cuts.clear()
+		key(KEY_R,true)
+		var edge_times=[]
+		for i in ceili(hz*1.56):
+			a.tick(1./hz,true)
+			support()
+			if a.charge>edge_times.size():edge_times.append(a.elapsed)
+			for j in 3:
+				var b=a.swords.blades[a.swords.order[j]]
+				check(b.was_lit==(j<a.charge) and (j<a.charge or b.travel==0.),"no unearned sword leaves the back")
+		check(edge_times.size()==cap and a.charge_limit==cap,"reserve cap")
+		for j in edge_times.size():check(absf(edge_times[j]-a.EDGES[j])<1./hz+.00001,"edge time")
+		check(chimes.size()==(2 if cap else 0),"shield notes")
+		for j in chimes.size():check(absf(chimes[j]-a.NOTES[j])<1./hz+.00001,"note time")
+		var order=a.swords.order.duplicate()
+		key(KEY_R,false)
+		var fired={}
+		for i in ceili(hz*2.15):
+			a.tick(1./hz,true)
+			support()
+			for w in a.waves.active:
+				if not w.fired:continue
+				fired[w.slot]=true
+				check(w.slot==order[w.ordinal] and a.swords.blades[w.slot].flight==w,"stable ownership")
+		check(cuts.size()==cap and fired.size()==cap and a.waves.recalled==cap,"no missing or duplicated blade")
+		for j in cuts.size():check(absf(cuts[j]-[.095,.262,.685][j])<=1./hz+.00001,"wave timing")
+		check(a.waves.back_hits==cap and a.swords.docked()==3 and a.swords.blades.all(func(b):return b.travel==0.),"return contact and home")
+		print("CHARGE ",hz," ",cap," ",edge_times," ",chimes," ",cuts)
+	ride()
+	var seen={}
+	var previous=-1
+	for j in 7:
+		chimes.clear()
+		key(KEY_R,true)
+		sim(.62)
+		var slot=a.swords.order[0]
+		seen[slot]=true
+		check(a.charge==1 and slot!=previous and chimes.size()==1 and absf(chimes[0]-.396)<=1./hz+.00001,"single chime and random slot")
+		previous=slot
+		check(a.swords.blades[slot].travel>.99 and a.swords.blades.filter(func(b):return b.travel==0.).size()==2,"two remain")
+		key(KEY_R,false)
+		sim(.14)
+		check(a.air.lead_wave!=null and a.air.lead_wave.slot==slot,"locked random slot")
+		sim(1.37)
+	check(seen.size()==3,"each slot can lead")
+	ride()
+	a._grant_shield()
+	key(KEY_R,true)
+	sim(.941)
+	tap(KEY_SHIFT)
+	key(KEY_R,false)
+	sim(.5)
+	check(a.riding() and a.waves.emitted==0 and a.swords.blades.all(func(b):return b.travel==0. and not b.was_lit),"withdraw on dodge")
+	ride()
+	key(KEY_R,true)
+	sim(.61)
+	key(KEY_R,false)
+	sim(.18)
+	tap(KEY_R)
+	check(a.intent.pending=="attack" and a.air.lead_wave!=null,"old return lock")
+	until(func():return a.air.mode=="cut")
+	check(a.waves.recalled==1,"buffered break starts after return")
+	a.sound.disconnect(record)
 
 func spar():
 	fresh()
@@ -167,6 +257,7 @@ func run():
 	for rate in [30,60,144]:
 		hz=rate
 		break_chain()
+		suspension()
 		chain()
 		print("R15 RATE ",rate," checks=",checks," failures=",failed)
 	hz=60
