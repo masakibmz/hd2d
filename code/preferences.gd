@@ -5,7 +5,7 @@ signal changed(id:String)
 const PATH="user://settings.cfg"
 const DEFAULTS={
 	"weather":0,"day":0,"master":100,"music":100,"sfx":100,"ambient":100,
-	"developer":true,"dev_swords":true,
+	"developer":false,"dev_swords":true,
 	"fullscreen":false,"closeup":false,"shake":true,"fps":false,"assist":false,"mute":false
 }
 const WEATHER=["晴昼","暮秋黄昏","烟雨","月夜"]
@@ -154,7 +154,9 @@ func restore(filename:String,legacy:Dictionary={}):
 			var cfg=ConfigFile.new()
 			if cfg.load(file)!=OK or cfg.get_value("game","version",0)!=1:continue
 			for id in DEFAULTS:
-				var v=cfg.get_value("game",id,values[id])
+				# R15 wrote developer=true even when only the volume changed.
+				var field="developer_opt_in" if id=="developer" else id
+				var v=cfg.get_value("game",field,values[id])
 				if typeof(v)!=typeof(DEFAULTS[id]):continue
 				if v is int:v=clampi(v,0,3 if id=="weather" else 2 if id=="day" else 100)
 				values[id]=v
@@ -186,7 +188,7 @@ func flush()->bool:
 		return true
 	var cfg=ConfigFile.new()
 	cfg.set_value("game","version",1)
-	for id in values:cfg.set_value("game",id,values[id])
+	for id in values:cfg.set_value("game","developer_opt_in" if id=="developer" else id,values[id])
 	for id in keys:cfg.set_value("keys",id,keys[id])
 	# Write on release / after the last motion, never once per slider pixel.
 	var temp=path+".part"
