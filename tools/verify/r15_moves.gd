@@ -28,6 +28,21 @@ func run():
 			print(hz," Hz ",id," ",seen.size()," cels, strike ",hit_at)
 			check(flight.move=="" and absf(hit_at-flight.BEAT[id][0])<=1./hz+.0001,"contact")
 			check(seen.size()>=ceili(24*length) and (hz<60 or seen.size()==counts[id]),"exposure count")
+	# Same wall time, hit stop, blade offsets and cooldown even below 15 Hz.
+	for rate in [8,12,20,30,60,144]:
+		fresh()
+		tap(KEY_2)
+		for n in rate:a.tick(1./rate,true)
+		check(flight.move=="" and flight.late==3,"all strokes at "+str(rate))
+		check(absf(flight.cooldown-2.2)<.18,"hit stop plus real second")
+		fresh()
+		tap(KEY_SPACE)
+		for n in rate:a.tick(1./rate,true)
+		check(a.ride_height==1. and a.air.active,"mount at "+str(rate))
+		key(KEY_R,true)
+		for n in rate:a.tick(1./rate,true)
+		check(a.charge==1 and absf(a.elapsed-1.)<.001,"real second held")
+		key(KEY_R,false)
 	print("R15 MOTION ",checks," failures=",failed)
 	g.playing=false
 	g.leave(int(failed>0))

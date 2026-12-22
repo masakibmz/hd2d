@@ -2017,7 +2017,13 @@ func _foot_plane(step,old_z):
 		ground_y=lerpf(ground_y,level,1.-exp(-step*grip))
 
 func tick(dt:float,active:bool):
-	dt=clampf(dt,0.,.065)
+	# A 120 ms GPU frame must not erase 55 ms of combat. Keep the normal
+	# one-update path through 30 Hz. Cap long stalls (resize, resume).
+	dt=clampf(dt,0.,.25)
+	if active and dt>1./30.+.000001:
+		var slices=ceili(dt*30.)
+		for i in slices:tick(dt/slices,true)
+		return
 	enabled=active
 	if swords_requested!=(swords!=null):set_swords(swords_requested)
 	var sim=dt

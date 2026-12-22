@@ -820,7 +820,7 @@ func _process(delta):
 		if tea<=0.:_stand()
 	active=playing and not transition and not rig.photo and not ink.blocked and tea<=0.
 	var previous_z=cast.pos.y
-	cast.tick(dt,active)
+	cast.tick(delta if active else dt,active)
 	if active and land.map=="town" and ink.progress.quest in ["q3_duel","q4_done"]:
 		if previous_z> -20.437 and cast.pos.y<= -20.437 and absf(cast.pos.x-5.03)<1.118:
 			change_map("ridge")
