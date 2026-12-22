@@ -5,6 +5,8 @@ const HERO=preload("res://assets/sprites/hero/frames.tres")
 const RIVAL=preload("res://assets/sprites/rival/frames.tres")
 const SOCKETS=preload("res://assets/sprites/armory/sockets.png")
 const ANCHORS=preload("res://assets/sprites/armory/sockets.tres")
+const TINGMING=preload("res://assets/sprites/tingming/tingming.png")
+const STANCE=preload("res://assets/sprites/tingming/points.tres")
 const FORMS=[&"rise",&"return",&"drive",&"moon",&"thrust",&"release",&"execute"]
 const FACES=["_front","_side","_back","_side"]
 const CONTACT=[1,1,1,2,1,1,2]
@@ -30,6 +32,36 @@ var _track:PackedInt32Array
 var equipment=-1
 var _anchors:PackedByteArray
 static var _mounted:SpriteFrames
+static var _stance_ids:Dictionary
+var _base_atlas:Texture2D
+var _pose_style=-1
+var _ready_origin=0.
+static var _recover_at:PackedFloat32Array
+
+# Each cel already contains both hands and a weapon. Keep the original
+# equipment overlay for travel, other attacks and the separate rival.
+func _mount_stance(marks:Dictionary):
+	var points:PackedInt32Array=STANCE.get_meta("points")
+	var clips:Dictionary=STANCE.get_meta("clips")
+	var columns=TINGMING.get_width()>>7
+	_recover_at=STANCE.get_meta("recover_at")
+	for key in clips:
+		var ids=[]
+		for row in 12:
+			var id=StringName("tm_%s_%d"%[key,row])
+			ids.append(id)
+			_mounted.add_animation(id)
+			var track=PackedInt32Array()
+			for n in clips[key]:
+				var index=row*columns*2+int(n)
+				var cel=AtlasTexture.new()
+				cel.atlas=TINGMING
+				cel.region=Rect2((index%columns)*128,(index/columns)*128,128,128)
+				_mounted.add_frame(id,cel)
+				track.append_array(points.slice(index*MARK_STRIDE,(index+1)*MARK_STRIDE))
+			marks[id]=track
+		_stance_ids[StringName(key)]=ids
+
 
 # Sky cels are carried by the equipment deltas at empty atlas addresses.
 # Only the private in-memory frame library knows these extra animations.
@@ -47,21 +79,23 @@ func _with_sky()->SpriteFrames:
 			cel.atlas=base
 			cel.region=Rect2(row[1][i]*128,row[1][i+1]*128,128,128)
 			_mounted.add_frame(id,cel)
+	_mount_stance(marks)
 	_mounted.set_meta("marks",marks)
 	return _mounted
 
 func bind_sword(mat:ShaderMaterial):
-	mat.set_shader_parameter("equipment",equipment)
+	mat.set_shader_parameter("equipment",-1 if atlas==TINGMING else equipment)
 	if equipment>=0:mat.set_shader_parameter("sockets",SOCKETS)
 
 func equip(index:int):
 	equipment=index
 	_anchors=ANCHORS.get_meta("points")
+	if _pose_style>=0:_select(clip,frame,look)
 	bind_sword(material_override)
 	_weapon_marks()
 
 func _weapon_marks():
-	if equipment<0:return
+	if equipment<0 or _pose_style>=0:return
 	# The same atlas slot drives cuffs, fingers, point glints and the
 	# cutting line. Mirroring is applied once, in steel_point.
 	var slot=int(cell.y)*grid.x+int(cell.x)
@@ -74,6 +108,7 @@ func configure(rival:bool):
 	sprite_frames=RIVAL if rival else _with_sky()
 	pivot=sprite_frames.get_meta("sole")
 	atlas=sprite_frames.get_frame_texture(&"idle_front",0).atlas
+	_base_atlas=atlas
 	grid=Vector2i(atlas.get_size())/(pivot.x*2)
 	_marks=sprite_frames.get_meta("marks")
 	material_override.set_shader_parameter("sprites",atlas)
@@ -83,13 +118,21 @@ func _mark(i:int)->Vector2:
 	return Vector2(_track[i],_track[i+1])
 
 func _select(key:StringName,which:int,face:int):
-	if look==face and clip==key and frame==which:return
-	if clip!=key or look!=face:
+	var style=equipment if equipment>=0 and _stance_ids.has(key) else -1
+	if look==face and clip==key and frame==which and _pose_style==style:return
+	if clip!=key or look!=face or _pose_style!=style:
 		clip=key
 		look=face
-		animation=StringName(String(key)+FACES[face])
+		_pose_style=style
+		animation=_stance_ids[key][4*style+face] if style>=0 else StringName(String(key)+FACES[face])
 		_track=_marks[animation]
-	flip_h=face==3
+		var sheet=TINGMING if style>=0 else _base_atlas
+		if atlas!=sheet:
+			atlas=sheet
+			grid=Vector2i(atlas.get_size())/(pivot.x*2)
+			material_override.set_shader_parameter("sprites",atlas)
+			bind_sword(material_override)
+	flip_h=face==3 and style<0
 	frame=which
 	var rect:Rect2=sprite_frames.get_frame_texture(animation,frame).region
 	var slot=rect.position/rect.size
@@ -126,7 +169,10 @@ func _travel(gait,armed:bool,clock:float):
 		var step=(&"run_armed" if armed else &"run") if gait.running else (&"walk_armed" if armed else &"walk")
 		_select(step,gait.column(8),face)
 	else:
-		_select(&"ready" if armed else &"idle",floori(clock*10.)%8,face)
+		# The final lowered pose matches ready frame zero. Pick up its breathing
+		# here instead of jumping to an unrelated phase of the world clock.
+		if clip==&"recover":_ready_origin=clock
+		_select(&"ready" if armed else &"idle",floori((clock-_ready_origin)*10.)%8 if armed else floori(clock*10.)%8,face)
 
 func _pull(progress:float,over:float,face:int):
 	if progress>=3.:
@@ -205,12 +251,16 @@ func hero_pose(c):
 			_select(&"execute",mini(i,1) if hit<0. else mini(7,2+floori(hit/.081)),face)
 		"prime":
 			if c.flight.hover:_select(&"ride",floori(c.cycle*9.)%4,face)
+			elif c.swords:_select(&"charge" if t<.105 else &"tighten",0,face)
 			else:_select(&"draw",mini(1,i),face)
 		"charge":
 			var q=c._charge_value()
 			if c.charge_limit==1 and c.charge==1:
 				if floori((t-c.EDGES[0])*10.)%2==0:_select(&"charge",2,face)
 				else:_select(&"tighten",1,face)
+				return
+			if q<1. and c.swords:
+				_select(&"tighten" if t<.237 else &"charge",0 if t<.237 else 1,face)
 				return
 			if q<1.:q=clampf((t-c.Intent.TAP)/(c.EDGES[0]-c.Intent.TAP),0.,1.)
 			_pull(q,t-c.EDGES[2],face)
@@ -224,7 +274,10 @@ func hero_pose(c):
 		"sheathe":_select(&"sheathe",mini(2,i),face)
 		_:
 			var spiral=c.VORTEX_TIME-c.vortex
-			if c.flight.hover:_select(&"ride",floori(c.cycle*9.)%4,c._dir_index(c.facing))
+			if c.follow_through>=0. and c.follow_through<.528:
+				var idx=_recover_at.bsearch(c.follow_through+.000001,false)-1
+				_select(&"recover",idx,c._dir_index(c.facing))
+			elif c.flight.hover:_select(&"ride",floori(c.cycle*9.)%4,c._dir_index(c.facing))
 			elif spiral<.5 and not c.gait.traveling:_select(&"taiji",mini(5,floori(spiral*12.)),face)
 			else:_travel(c.gait,c.armed,c.cycle)
 

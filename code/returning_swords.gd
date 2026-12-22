@@ -2,7 +2,7 @@ extends Node3D
 ## The three sockets still belong to the live cel. Their geometry lives
 ## in world space, so a pivot or a dodge cannot drag an old trail along.
 const STEEL=preload("res://shaders/cold_steel.gdshader")
-const GRAIN=preload("res://assets/vfx/brush/xuan.png")
+const BLADES=preload("res://assets/sprites/tingming/lingjian.png")
 const VIEW=Vector3(0.,.55919290,.82903757)
 const UP=Vector3(0.,.82903757,-.55919290)
 const X=Vector3.RIGHT
@@ -10,11 +10,21 @@ const Y=Vector3.UP
 const SIDE=[0.,-1.,1.]
 const SAMPLES=24
 const SPAN=[-1.,0.,1.]
-const POINT=.79
+const POINT=.5
 
 class Blade extends MeshInstance3D:
 	var flight
 	var rest=Vector3.ZERO
+	var offset=Vector3.ZERO
+	var turn_offset=Vector3.ZERO
+	var turn_angle=0.
+	var pivot_time=1.
+	var face=-1
+	var length0=1.
+	var travel=0.
+	var draw_time=0.
+	var chase_from=Vector3.ZERO
+	var chasing=false
 	var angle=0.
 	var takeoff=Vector3.ZERO
 	var rupture=Vector3.ZERO
@@ -40,6 +50,7 @@ var order=[0,1,2]
 var age=0.
 var anchor=Vector3.ZERO
 var style=0
+var ground=0.
 
 func _ready():
 	var shape=_condensation()
@@ -74,13 +85,13 @@ func _condensation():
 	var uv=PackedVector2Array()
 	for s in [0.,1.]:
 		for d in [-1.,1.]:
-			pts.append(Vector3(.17*d,POINT-1.61*(1.-s),0.))
-			uv.append(Vector2(d,s))
+			pts.append(Vector3(.25*d,(s-.5)*(4./3.),0.))
+			uv.append(Vector2(s,.5+.5*d))
 	var m=_surface(pts,uv,2)
 	var mat=ShaderMaterial.new()
 	mat.shader=STEEL
 	mat.render_priority=7
-	mat.set_shader_parameter("paper",GRAIN)
+	mat.set_shader_parameter("steel",BLADES)
 	m.surface_set_material(0,mat)
 	return m
 
@@ -118,12 +129,17 @@ func dock(slot:int):
 	b.settling_time=0.
 	b.was_lit=false
 	b.pulse=0.
+	b.dim=0.
 
 func dock_all():
 	for i in 3:
 		dock(i)
 		var b=blades[i]
 		b.settling_time=1.
+		b.draw_time=0.
+		b.chasing=false
+		b.face=-1
+		b.pivot_time=1.
 		b.strip.hide()
 		b.path.clear()
 		b.ages.clear()
@@ -153,6 +169,8 @@ func launch(actor,w):
 	var b=blades[i]
 	w.slot=i
 	b.flight=w
+	b.chasing=false
+	b.pulse=0.
 	b.takeoff=b.global_position+b.global_basis.y*POINT
 	b.rupture=b.global_position+b.global_basis.y*.21
 	b.previous=b.takeoff
@@ -162,6 +180,7 @@ func launch(actor,w):
 	b.range_to_mark=clampf(gap,.78,w.span) if gap>0. else w.span
 	b.path.clear()
 	b.ages.clear()
+	b.strip.hide()
 	b.path.append(b.takeoff)
 	b.ages.append(age)
 	b.turned=false
@@ -178,6 +197,9 @@ func _trace(b:Blade,at:Vector3,span:float):
 	# same length as at 144 Hz. Retain one older control point for the tail.
 	b.path.append(at)
 	b.ages.append(age)
+	if b.path.size()==1:
+		b.trace.fill(at)
+		return
 	while b.ages.size()>2 and (age-b.ages[1]>span or b.ages.size()>96):
 		b.path.remove_at(0)
 		b.ages.remove_at(0)
@@ -194,10 +216,12 @@ func _trace(b:Blade,at:Vector3,span:float):
 	b.trace[SAMPLES]=at
 
 func _wake(actor,b:Blade,back:float,opacity:float,ordinal:int):
-	if not b.strip.mesh or b.trace.is_empty():return
+	if not b.strip.mesh or b.trace.is_empty() or b.path.size()<2:return
 	var at=b.trace[SAMPLES]
 	var edge=UP
-	var wide=[.184,.206,.153][style]*(1.+.077*ordinal)
+	var tint=b.flight.style if b.flight else style
+	var wide=[.184,.206,.153][tint]*(1.+.077*ordinal)
+	if not b.flight:wide*=.32
 	var gain=opacity*(1.-.09*smoothstep(.0,.12,back))
 	var counter=0
 	# Binormals are parallel transported across the reversal. An
@@ -221,11 +245,11 @@ func _wake(actor,b:Blade,back:float,opacity:float,ordinal:int):
 		if j%5==1 and j>2 and j<SAMPLES:
 			var flick=fposmod(j*.619+age*1.77,.999)
 			var side=(.34+.82*flick)*(1. if j%2 else -1.)
-			actor.fx.needle(p+wing*side,axis,flick,gain*(.37+.63*s),style,j)
+			actor.fx.needle(p+wing*side,axis,flick,gain*(.37+.63*s),tint,j)
 	b.strip.mesh.surface_update_vertex_region(0,0,b.vertices.to_byte_array())
 	b.strip.global_position=at
 	b.strip.set_instance_shader_parameter("pass_info",Vector4(age,gain,8.,back))
-	b.strip.set_instance_shader_parameter("dye",Vector4(style,ordinal,1.,0.))
+	b.strip.set_instance_shader_parameter("dye",Vector4(tint,ordinal,1.,0.))
 	b.strip.show()
 
 func _outbound(actor,b,w)->Vector3:
@@ -270,7 +294,7 @@ func _inbound(actor,b,w)->Vector3:
 		arc+=.543*cos(PI*u)*(1. if j!=1 else -1.)
 		swing=b.direction.cross(Y)*sin(TAU*u)*[.44,-.47,.29][j]
 	var body=actor._eye(w.p,.87)
-	var tip=b.rest+UP.rotated(VIEW,b.angle)*.17
+	var tip=b.rest+UP.rotated(VIEW,b.angle)*POINT*b.length0
 	var join_from=b.turn_from-actor._eye(w.turn,.87)
 	var p=body+join_from*(1.-smoothstep(.0,.32,u))
 	p+=Y*(arc*lift)+swing+X*SIDE[j]*.43*lift*absf(w.axis.y)
@@ -279,7 +303,7 @@ func _inbound(actor,b,w)->Vector3:
 	# At the last bend take the strand behind the opaque cel. This is
 	# particularly visible on the cheek while the second slot is docking.
 	var depth=(p-actor._point(actor.pos)).dot(VIEW)
-	return p-VIEW*maxf(0.,depth+.079)*smoothstep(.62,.852,u)
+	return p-VIEW*maxf(0.,depth+.079)*smoothstep(.62,.81,u)*(1.-smoothstep(.84,1.,u))
 
 func _fly(actor,b:Blade,dt:float):
 	var w=b.flight
@@ -298,12 +322,13 @@ func _fly(actor,b:Blade,dt:float):
 			b.next_dust=w.age+.072
 			actor.fx.quarry(actor._point(w.p),w.axis,.65)
 	_wake(actor,b,w.back,1.,w.ordinal)
-	# A blade survives only as a leading point. On return it dissolves
-	# completely, leaving the curving fibres to find the moving shoulder.
-	var fade=1.-smoothstep(.0,.091,w.back) if w.returning else 1.
-	var scale0=lerpf(.61,.82,smoothstep(0.,.076,w.age))
-	var center=b.previous-UP.rotated(VIEW,b.heading)*POINT*scale0
-	_place(b,center,b.heading,scale0,1.,fade,w.ordinal,1.)
+	# Return into the moving socket at full opacity. Leave the same slot in
+	# flight until sword_waves docks it; even a near hit has just one blade.
+	var join=smoothstep(.64,1.,w.back)
+	var heading=lerp_angle(b.heading,b.angle,join)
+	var scale0=lerpf(lerpf(b.length0,.74,smoothstep(.0,.082,w.age)),b.length0,join)
+	var center=b.previous-UP.rotated(VIEW,heading)*POINT*scale0
+	_place(b,center,heading,scale0,1.-join,1.,w.slot,1.-join)
 	if w.age<.168:actor.fx.pressure(b.rupture,b.direction,w.age/.168,1.2)
 	if style==2 and w.age>.042:
 		actor.fx.aftercut(b.previous,b.direction,w.ordinal,w.back,w.age)
@@ -314,65 +339,140 @@ func _fly(actor,b:Blade,dt:float):
 
 func _place(b:Blade,at:Vector3,angle:float,k:float,lit:float,opacity:float,slot:int,jet=0.):
 	b.global_transform=Transform3D(Basis(X,UP,VIEW).rotated(VIEW,angle).scaled(Vector3.ONE*k),at)
-	b.set_instance_shader_parameter("dye",Vector4(style,slot,opacity,0.))
+	b.set_instance_shader_parameter("dye",Vector4(b.flight.style if b.flight else style,slot,opacity,ground))
 	b.set_instance_shader_parameter("spirit",Vector4(age,lit,b.pulse,jet))
 
-func _rest(actor,b:Blade,i:int,dt:float,side:float,rise:float):
+# Positions are native screen pixels relative to the sole. Face order S,E,N,W.
+const ROOT=[-.5,-15.,0.,15.]
+const RAKE=[0.,-12.,0.,12.]
+const OPEN=[28.,13.,28.,13.]
+const DEPART=[.064,.132,.218]
+const SEAT=[.543,.891,1.219]
+const LONG=[47.82,46.08,45.07]
+const PERIOD=[2.28,2.01,2.54]
+const PHASE=[.07,.39,.73]
+# end x/y, clockwise angle, two curve controls, foreground
+const ORBIT=[
+	[[-48,-42,151,-34,-75,-60,-67,false],[0,13,177,-72,-14,-54,17,true],[49,-37,-151,48,-65,62,-56,false]],
+	[[11,-64,103,-21,-72,-11,-72,false],[-58,-24,83,-59,-61,-75,-38,false],[14,10,69,-67,-8,-39,30,true]],
+	[[1,-78,0,-8,-64,6,-82,true],[-65,-19,25,-52,-65,-77,-38,true],[59,-22,-29,54,-59,71,-31,true]],
+	[[-10,-64,-103,25,-72,12,-72,false],[-14,10,-69,67,-8,39,30,true],[58,-24,-83,59,-61,75,-38,false]]
+]
+
+func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
+	var face:int=actor.hero.look
+	var row=ORBIT[face][i]
+	var rake=deg_to_rad(RAKE[face])
+	var start_angle=deg_to_rad(RAKE[face]+OPEN[face]*SIDE[i])
+	var phase=TAU*(age/PERIOD[i]+PHASE[i])
+	var origin=Vector2(ROOT[face],-28.+[-1.45,.8,1.8][i])
+	origin+=Vector2.RIGHT.rotated(rake)*SIDE[i]*(4.65 if face%2 else 8.85)
+	origin+=Vector2.UP.rotated(start_angle)*(.30*LONG[i])
+	# Follow the hip in the actual walk and pivot frames, not the input key.
+	if actor.hero.clip in [&"walk",&"walk_armed",&"run",&"run_armed",&"reverse",&"reverse_armed",&"brake",&"brake_armed"]:
+		origin+=Vector2(actor.hero.hip.x*(-1. if actor.hero.flip_h else 1.)*.68,clampf(actor.hero.hip.y+19.,-3.,3.))
+	var holding=actor.state=="charge" or (actor.state=="prime" and not actor.flight.hover)
+	if holding:
+		b.draw_time=minf(actor.elapsed,1.7)
+	elif not (actor.state=="wave" and lit):
+		b.draw_time=move_toward(minf(b.draw_time,SEAT[i]),0.,dt*3.65)
+	var part=clampf((b.draw_time-DEPART[i])/(SEAT[i]-DEPART[i]),0.,1.)
+	var travel=smoothstep(0.,1.,part)
+	var p=origin.bezier_interpolate(Vector2(row[3],row[4]),Vector2(row[5],row[6]),Vector2(row[0],row[1]),travel)
+	p.y+=sin(phase)*[.46,.82,.72][i]*(1.+travel*.68)-sin(PI*travel)*1.2
+	p.x+=sin(phase*.89+i)*travel*(.38+1.5*smoothstep(SEAT[i],SEAT[i]+.42,b.draw_time))
+	var u=clampf((part-.04)/.95,0.,1.)
+	var heading=-lerpf(start_angle,deg_to_rad(row[2]),u*u*u*(10.+u*(-15.+6.*u)))-deg_to_rad(6.*SIDE[i])*sin(PI*travel)
+	var front=face==2 or (face==3 and i!=1) or (face==1 and i!=2)
+	if travel>=(.76 if row[1]>0 and face!=0 else .62):front=row[7]
+	var size=lerpf(LONG[i],37.5 if face==2 and i==0 else 39.5,travel)*actor.hero.pixel_size
+	var offset=(X*p.x-UP*p.y)*actor.hero.pixel_size+VIEW*(.39 if front else -.12)
+	if b.face>=0 and b.face!=face:
+		b.turn_offset=b.offset-offset
+		b.turn_angle=angle_difference(heading,b.angle)
+		b.pivot_time=0.
+	b.face=face
+	b.pivot_time=minf(b.pivot_time+dt,.13)
+	var turn=1.-smoothstep(0.,.13,b.pivot_time)
+	b.offset=offset+b.turn_offset*turn
+	b.angle=heading+b.turn_angle*turn
+	b.length0=size
+	b.travel=travel
+	b.rest=anchor+b.offset
+
+# 踏浪追斩 borrows a visible blade only. The gameplay hit schedule belongs
+# to sword_flight. A real wave always has priority over this visual path.
+func _pass(actor,b:Blade,i:int,dt:float)->bool:
+	var f=actor.flight
+	var t=f.pass_age-f.LATE[i]
+	if t<-.16 or t>=.26 or actor.ending():
+		b.chasing=false
+		return false
+	if not b.chasing:
+		b.chasing=true
+		b.chase_from=b.rest
+		b.previous=b.rest
+		b.path.clear()
+		b.ages.clear()
+		b.heading=b.angle
+	var target=actor._eye(f.pass_target,.82)
+	var axis=Vector3(f.pass_target.x-f.pass_start.x,0.,f.pass_target.y-f.pass_start.y).normalized()
+	var wing=axis.cross(Y)*[.76,-.95,.58][i]
+	var p:Vector3
+	var u=smoothstep(0.,.26,t)
+	if t<0.:
+		var bend=b.chase_from+wing+UP*[.69,.38,-.17][i]
+		var near=target.lerp(b.chase_from,.32)+wing*.42+Y*(.49-.16*i)
+		p=b.chase_from.bezier_interpolate(bend,near,target,clampf(1.+t/.16,0.,1.))
+	else:
+		p=target.bezier_interpolate(target+axis*.68-wing,b.rest-wing*.76+UP*.84,b.rest,u)
+	if dt>0.:
+		var v=p-b.previous
+		if v.length_squared()>.000001:b.heading=lerp_angle(b.heading,atan2(-v.x,v.dot(UP)),1.-exp(-dt*51.))
+		b.previous=p
+		_trace(b,p,.119)
+	var k=smoothstep(-.16,-.087,t)*(1.-smoothstep(.58,1.,u))
+	_place(b,p,lerp_angle(b.angle,b.heading,k),b.length0*(1.-.33*k),k,1.,i,k)
+	_wake(actor,b,float(t>=0.),k,i)
+	return true
+
+func _rest(actor,b:Blade,i:int,dt:float):
 	var j=order.find(i)
 	var charging=actor.state=="charge"
 	var cutting=actor.state=="wave" and actor.wave_cuts<actor.charge_echo
 	var lit=(charging and actor.charge>j) or (cutting and actor.charge_echo>j and actor.wave_cuts<=j)
-	var pull=0.
-	if cutting and lit:
-		var strike=actor.HIT[5]+actor.release_beats()[j]
-		pull=smoothstep(strike-.076,strike-.01,actor.elapsed)
-	if lit and not b.was_lit:b.pulse=1.
-	b.was_lit=lit
-	b.pulse=maxf(0.,b.pulse-dt*4.92)
-	b.dim=lerpf(b.dim,float(lit),1.-exp(-dt*32.))
-	# Project the wing in the cel plane, never down the attack axis.
-	# The two high hilts go under the scarf, the low one crosses the belt.
-	var yaw=.53*actor.facing.y+.47*actor.facing.x
-	b.angle=side*deg_to_rad([32.,45.,58.][i]+yaw*1.7)
-	var line=UP.rotated(VIEW,b.angle)
-	var born=smoothstep(i*.121,.387+i*.121,age)
-	var h=[.94,.786,.61][i]+rise-.12*(1.-born)
-	var x=-side*([.285,.308,.225][i]+.049*absf(actor.facing.x))+.042*actor.facing.x
-	var grip=anchor+X*x+UP*h+VIEW*[-.12,-.05,.39][i]
-	var length0=[.81,.84,.77][i]
-	b.rest=grip+line*(.76*length0)
+	_layout(actor,b,i,dt,lit)
 	if b.flight:
 		_fly(actor,b,dt)
 		return
+	if _pass(actor,b,i,dt):return
+	if lit and not b.was_lit:b.pulse=1.
+	b.was_lit=lit
+	b.pulse=maxf(0.,b.pulse-dt*4.92)
+	b.dim=move_toward(b.dim,float(lit),dt*14.)
+	if lit:b.dim=maxf(.59,b.dim)
 	b.settling_time+=dt
-	var again=smoothstep(0.,.132,b.settling_time)
-	var opacity=born*(.84+.16*b.dim)*(.14+.86*again)
-	if actor.flight.pass_age<.87:
-		# A late cut borrows the image only. It never claims a return slot.
-		var offset=actor.flight.pass_age-actor.flight.LATE[i]
-		opacity*=1.-smoothstep(-.16,-.12,offset)*(1.-smoothstep(.045,.159,offset))
-	var k=length0*(.95+.05*b.dim)*(.61+.39*again)
-	var site=b.rest-line*(pull*.09+.061*b.pulse)
-	_place(b,site,b.angle,k,b.dim,opacity,i)
-	if b.settling_time<.156:
+	var born=smoothstep(i*.121,.387+i*.121,age)
+	var line=UP.rotated(VIEW,b.angle)
+	_place(b,b.rest,b.angle,b.length0,b.dim,born,i)
+	var moving=b.travel>0. and b.travel<1.
+	if moving and b.settling_time>=.156:
+		if dt>0.:_trace(b,b.rest,.166)
+		_wake(actor,b,0.,.43*sin(PI*b.travel),i)
+	elif b.settling_time<.156 and not b.path.is_empty():
 		var part=b.settling_time/.156
-		if not b.path.is_empty():
-			if dt>0.:_trace(b,site+line*.17,.18)
-			_wake(actor,b,1.,1.-smoothstep(.0,.97,part),j)
-		actor.fx.reform(site,line,part)
-	elif b.strip.visible:
+		if dt>0.:_trace(b,b.rest+line*POINT*b.length0,.18)
+		_wake(actor,b,1.,1.-smoothstep(.0,.97,part),j)
+	elif not b.path.is_empty():
 		b.strip.hide()
 		b.path.clear()
 		b.ages.clear()
 	if actor.fx.painting and born>.49:
-		actor.fx.socket(site,line,k,i,b.dim,b.pulse,age,opacity)
-		if lit:
-			actor.fx.chord(site-line*k*.65,actor.hero.steel_point(false),opacity,b.pulse)
+		actor.fx.socket(b.rest,line,b.length0,i,b.dim,b.pulse,age,born)
 
 func tick(actor,dt:float):
 	age+=dt
 	style=actor.fx.style
+	ground=actor.ground_y
 	anchor=_base(actor)
-	var side=-1. if actor.hero.look in [2,3] else 1.
-	var rise=.038*sin(age*2.41)
-	for i in 3:_rest(actor,blades[i],i,dt,side,rise)
+	for i in 3:_rest(actor,blades[i],i,dt)

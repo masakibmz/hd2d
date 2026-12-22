@@ -24,7 +24,7 @@ const START=Vector2(.0,.4)
 const SPAWN={"town":START,"ridge":Vector2(0,4.6),"room":Vector2(0,3.18),
 	"trail":Vector2(0,8.),"cliff":Vector2(0,4.1)}
 var preview=""
-var listening="--r13-practice" in OS.get_cmdline_user_args()
+var listening="--r13-practice" in OS.get_cmdline_user_args() or "--r14-practice" in OS.get_cmdline_user_args()
 var book:Dictionary
 var mats
 var land

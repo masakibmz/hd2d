@@ -122,25 +122,48 @@ func ward(foot:Vector3,strength:float,remaining:float,flash:float):
 			tip=to
 		_shine(tip,tip-center,.091+.05*flash,.71*fade,PALE[0])
 
-# The two contracting arcs at each note sit at the very point of the
-# corresponding suspended blade. They do not replace the combat clock.
-func chord(hilt:Vector3,hand:Vector3,opacity:float,flash:float):
-	# One taut string per lit hilt. Its far end follows the actual wrist cel.
-	hilt+=VIEW*maxf(0.,(hand-hilt).dot(VIEW)+.05)
-	hand+=VIEW*.025
-	_line(1,hilt,hand,.012,_c(PALE[style],opacity*(.76+.23*flash)))
-	if flash>.01:_shine(hilt.lerp(hand,flash),hand-hilt,.067,opacity,PALE[style])
+# Broken arcs stay outside the body. They never connect the wrists to a sword.
+const LIGHT=[Color("45fced"),Color("ffd872"),Color("ff606f")]
+func orbit(actor,hand:Vector3,tip:Vector3):
+	var t=actor.elapsed
+	var pulse=t-(actor.NOTES[1] if t>=actor.NOTES[1] else actor.NOTES[0])
+	if actor.charge_limit==1:pulse=t-actor.EDGES[0]
+	if pulse>=0. and pulse<.19:
+		var f=pulse/.19
+		_shine(hand.lerp(tip,.17+.83*smoothstep(0.,1.,f))+VIEW*.035,tip-hand,.17,sin(PI*f),LIGHT[style])
+	var fade=smoothstep(.147,1.164,t)*(.41+.13*actor.charge)
+	if fade<=.001:return
+	var lite=sky and sky.lite
+	var unit=actor.hero.pixel_size
+	var center=actor.swords.anchor+UP*(30.*unit)
+	var tick=actor.swords.age
+	var steps=7 if lite else 13
+	for i in (4 if lite else 7):
+		var a=tick*.49+2.12*(i%3)+floorf(i/3.)*2.59
+		var span=(.73+.77*absf(sin(i*7.51)))*(1.+.1*actor.charge_flash)
+		var prev=Vector3.ZERO
+		for j in steps+1:
+			var u=float(j)/steps
+			var angle=a+span*u
+			var radius=57.+7.*sin(a*1.5+i)+3.*cos(angle*2.14+tick*1.6)
+			var p=center+X*(unit*(radius+3.)*cos(angle))-UP*(unit*(radius*.73*sin(angle)+4.*sin(angle+1.6*i)))
+			p+=VIEW*(.24+.22*sin(angle))
+			if j:
+				var amount=sin(PI*(j-.5)/steps)
+				_line(1,prev,p,unit*.51*amount,_c(LIGHT[style],.52*fade*amount))
+				if j==steps-2:needle(p,p-prev,.45,fade*.81,style,i)
+			prev=p
 
 func socket(site:Vector3,line:Vector3,k:float,i:int,lit:float,flash:float,t:float,opacity:float):
-	var tip=site+line*k*.766
+	var tip=site+line*k*.5
 	var cross_arm=VIEW.cross(line)
 	for j in (1 if sky and sky.lite else 2):
 		var u=fposmod(t*(.53+.22*lit)+.71*j+.234*i,1.)
 		var bend=(.061+.115*u)*(-1. if j%2 else 1.)
-		var q=site-line*(.12+.73*u)*k+cross_arm*bend*sin(t*3.+i*1.68+.79*j+u*3.)
+		var q=site+line*(.41-.83*u)*k+cross_arm*bend*sin(t*3.+i*1.68+.79*j+u*3.)
 		needle(q,line,u,(.4+.48*lit)*opacity,style,i+j)
-	var flare=.041+.059*lit+.159*flash
-	_shine(tip,line,flare,opacity*(.46+.37*lit+.24*flash),PALE[style])
+	var flare=.025+.042*lit+.11*flash
+	_shine(tip,line,flare,opacity*(.33+.35*lit+.21*flash),LIGHT[style])
 	if flash>.021:pressure(tip,line,1.-flash,.63,true)
 
 func pressure(p:Vector3,axis:Vector3,q:float,strength:float,inward=false):

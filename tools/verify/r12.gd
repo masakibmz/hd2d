@@ -131,8 +131,10 @@ func test_drawings():
 	a.equip(0)
 	for hand in [0,1,2,3]:
 		body._pull(3.,0.,hand)
-		check(absf(body.grip.y-body.tip.y)<=2. and body.fingers.y<body.grip.y,"level and guide hand")
-		check(body.flip_h==(hand==3),"mirror once")
+		var axis=(body.tip-body.grip).normalized()
+		var delta=body.fingers-body.grip
+		check(axis.dot(delta)<-6. and absf(axis.cross(delta))<1.,"both palms behind guard")
+		check(body.atlas==body.TINGMING and not body.flip_h,"native four views")
 	fresh()
 
 func test_release():
@@ -349,7 +351,7 @@ func test_breaks():
 	sim(1.1)
 	key(KEY_R,true)
 	sim(1.28)
-	check(a.hero.grip.y<=-26 and a.hero.fingers.y<a.hero.grip.y and a.hero.fingers.x-a.hero.grip.x>=9,"hands clear")
+	check(a.hero.grip==Vector2(-3,-26) and a.hero.fingers.x<=-10 and a.hero.fingers.y<a.hero.grip.y,"pommel hand")
 	key(KEY_R,false)
 	until(func():return a.waves.emitted==3)
 	tap(KEY_3)

@@ -80,7 +80,7 @@ func _hands():
 		step(52)
 		if i==0:await take("02_屈肘",crop,4.03)
 		step(53)
-		check(a.charge==3 and a.hero.grip==Vector2(3,-26),"guard")
+		check(a.charge==3 and a.hero.grip==Vector2(-3,-26),"guard")
 		await take(["03_青萍蓄势","04_玄岳蓄势","05_残红蓄势"][i],crop,4.03)
 		key(KEY_R,false)
 

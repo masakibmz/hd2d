@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
 #include "weapon_socket.gdshaderinc"
 uniform sampler2D trail : source_color, filter_nearest, repeat_disable;
+uniform sampler2D front_sheet : source_color, filter_nearest, repeat_disable;
+uniform int front_weapon = -1;
 uniform vec4 front_cell;
 uniform bool mirror;
 uniform float opacity;
@@ -21,7 +23,7 @@ void fragment() {
 		if(all(greaterThanEqual(pos,vec2(0.))) && all(lessThan(pos,vec2(1.)))){
 			if(mirror)pos.x=1.-pos.x;
 			vec2 at=(front_cell.xy+pos)/front_cell.zw;
-			if(fitted(texture(trail,at),at,textureSize(trail,0)).a>.5)discard;
+			if(fit_weapon(texture(front_sheet,at),at,textureSize(front_sheet,0),front_weapon).a>.5)discard;
 		}
 	}
 	// Two ink values preserve the hat, collar and sleeve breaks.

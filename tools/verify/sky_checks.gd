@@ -26,28 +26,26 @@ func check_wing(i:int):
 			if b.was_lit and shown[j]<0.:shown[j]=a.elapsed
 	check(valid and a.charge==3 and a.facing.dot(dir)>.999,"live pose "+str([hz,i,dir,a.facing]))
 	check(notes.size()==2,"two notes")
-	var previous=0.
-	var sign0=signf(a.swords.blades[0].angle)
-	var base=a.swords.anchor
-	var depth=[]
+	var rig=a.swords
+	var face=a.hero.look
+	var before=[]
 	for j in 3:
-		var b=a.swords.blades[j]
-		var angle=rad_to_deg(b.angle)*sign0
-		check(angle>=30. and angle<=60. and angle-previous>10.,"parallel wing opens")
-		previous=angle
-		var socket=b.global_position-b.global_basis.y*.76-base
-		var h=socket.dot(a.swords.UP)
-		check(absf(socket.x)<.5 and h>.51 and h<1.07,"hilt near waist / shoulder")
-		depth.append(socket.dot(a.swords.VIEW))
+		var b=rig.blades[j]
+		var target=rig.ORBIT[face][j]
+		var delta=b.rest-rig.anchor
+		var p=Vector2(delta.x,-delta.dot(rig.UP))/a.hero.pixel_size
+		check(p.distance_to(Vector2(target[0],target[1]))<2.6,"orbit seats "+str([face,j,p]))
+		check(absf(rad_to_deg(b.angle)+target[2])<.01,"sword points forward")
+		check((delta.dot(rig.VIEW)>.265)==target[7],"depth plane")
+		check(b.travel==1. and b.dim>.98 and b.flight==null,"charged and visible")
+		before.append(b.rest)
 		var offset=shown[j]-a.EDGES[j]
 		check(offset>=-.000001 and offset<=1./hz+.000001,"edge "+str([hz,i,j,shown]))
-	check(depth[0]<0. and depth[1]<0. and depth[2]>.265,"over and under cel")
-	var before=[]
-	for b in a.swords.blades:before.append(b.rest)
 	sim(.164)
-	var dy=a.swords.blades[0].rest-before[0]
+	var dy=rig.blades[0].rest-before[0]
+	check(dy.length()>.00001,"hover")
 	for j in [1,2]:
-		check((a.swords.blades[j].rest-before[j]-dy).length()<.0001,"common lift")
+		check((rig.blades[j].rest-before[j]-dy).length()>.0001,"separate breathing")
 	key(KEY_R,false)
 	sim(2.2)
 	check(a.waves.emitted==3 and a.waves.recalled==3 and a.swords.docked()==3,"return all three")

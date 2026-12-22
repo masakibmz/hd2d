@@ -344,7 +344,7 @@ func charge_check():
 		check(a.charge==n and rings.size()==n,"charge level")
 		if n==3:
 			check(states.size()==14,"6 keys, 6 passing drawings and full pair "+str(states.keys()))
-			check(grip==[15.,9.,3.],"grip contour "+str(grip))
+			check(grip==[7.,1.,-3.],"two-hand draw contour "+str(grip))
 			var cel=a.hero.frame
 			step_pause(12)
 			check(a.hero.frame==cel,"paused full loop")

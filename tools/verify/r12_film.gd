@@ -32,7 +32,7 @@ func _study(i):
 		if i==0 and j==23:tap(KEY_5)
 		if j==lead:key(KEY_R,true)
 		if j==release:
-			check(a.charge==3 and a.fx.style==i and a.hero.grip==Vector2(3.,-26.),"hands")
+			check(a.charge==3 and a.fx.style==i and a.hero.grip==Vector2(-3.,-26.),"hands")
 			key(KEY_R,false)
 		step(2)
 		_veil(j,length)

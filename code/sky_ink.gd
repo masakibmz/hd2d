@@ -14,7 +14,6 @@ const AFTERGLOW=.64
 var flock:MultiMeshInstance3D
 var steel:ShaderMaterial
 var shown=0
-var launch_points=[null,null,null]
 
 func _make_flock():
 	var geo=ImmediateMesh.new()
@@ -55,7 +54,6 @@ func setup(land):
 
 func wipe():
 	super.wipe()
-	launch_points.fill(null)
 	if flock:
 		flock.hide()
 		flock.multimesh.visible_instance_count=0
@@ -120,37 +118,11 @@ func _rider(a,f,t):
 		needle(trail,leading,fposmod(clock*1.41+j*.36,1.),amount,style,j)
 
 func _late_blades(a,f):
-	var at=a._eye(f.pass_target,.82)
-	var dir=Vector3(f.pass_target.x-f.pass_start.x,0.,f.pass_target.y-f.pass_start.y).normalized()
-	var side=dir.cross(Y)
+	# The real three slots draw both legs of the path in returning_swords.
 	for j in 3:
-		var age=f.pass_age-f.LATE[j]
-		if age<-.16 or age>.171:
-			launch_points[j]=null
-			continue
-		# Freeze the departing tip, even if the player turns or dashes.
-		if launch_points[j]==null:
-			var blade=a.swords.blades[j]
-			launch_points[j]=blade.rest+UP.rotated(VIEW,blade.angle)*.57
-		var start:Vector3=launch_points[j]
-		var b=start+side*[.76,-.95,.58][j]+UP*[.69,.38,-.17][j]
-		var c=at.lerp(start,.32)+side*[.34,-.41,.28][j]+Y*(.49-.16*j)
-		var u=clampf(1.+age/.16,0.,1.)
-		# de Casteljau subdivision draws only the part already traversed.
-		var h=start.lerp(b,u)
-		var bend=h.lerp(b.lerp(c,u),u)
-		var p=start.bezier_interpolate(b,c,at,u)
-		var last=(at-c).normalized()
-		var k=smoothstep(-.16,-.12,age)*(1.-smoothstep(.03,.167,age))
-		_streak(start,h,bend,p,.055,k,style,6 if sky and sky.lite else 9)
-		var tangent=(p-bend).normalized() if age<0. else last
-		if age>0.:
-			var end=p+last*age*10.
-			_line(1,p,end,.021,_c(PALE[style],k))
-			p=end
-			pressure(at,last,age/.171,.58)
-		_line(1,p-tangent*.39,p,.024,_c(PALE[style],k))
-		_shine(p,tangent,.12,k,PALE[style])
+		var elapsed=f.pass_age-f.LATE[j]
+		if elapsed>=0. and elapsed<.17:
+			pressure(a._eye(f.pass_target,.82),a.swords.blades[j].global_basis.y,elapsed/.17,.58)
 
 func _array(a,f,t):
 	var subject=a._point(f.aim)

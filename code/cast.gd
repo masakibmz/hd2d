@@ -166,6 +166,7 @@ var charge=0
 var notes=0
 var charge_echo=0
 var wave_cuts=0
+var follow_through=-1. # Visual only. A new input may interrupt every recovery cel.
 var charge_flash=0.
 var guard_jolt=0.
 var catch_time=1.
@@ -375,11 +376,16 @@ func equip(index:int):
 	# the three shoulder slots or the charge qualification.
 	fx.style=index
 	hero.equip(index)
-	hero.bind_sword(contour.material_override)
-	if sight and sight.material:hero.bind_sword(sight.material)
+	_bind_outline()
 	for e in fx.echoes:
-		if e.body==hero:hero.bind_sword(e.node.material_override)
+		if e.body==hero and e.node.material_override.get_shader_parameter("trail")!=hero.TINGMING:
+			e.node.material_override.set_shader_parameter("equipment",index)
 	if fx.sheets:fx.sheets.brush.style=index
+
+func _bind_outline():
+	hero.bind_sword(contour.material_override)
+	contour.material_override.set_shader_parameter("sprites",hero.atlas)
+	if sight and sight.material and sight.body==hero:hero.bind_sword(sight.material)
 
 func set_swords(on:bool,awaken=false):
 	if on and world.map in ["trail","cliff"]:
@@ -454,6 +460,7 @@ func heal():
 	qi_wait=0.
 
 func press_reset():
+	follow_through=-1.
 	flight.reset()
 	hold=0.
 	holding=false
@@ -712,7 +719,9 @@ func _crossing(body):
 
 func _pose(_dt=0.):
 	if not hero:return
+	var previous=hero.atlas
 	hero.hero_pose(self)
+	if hero.atlas!=previous:_bind_outline()
 	var base=Vector3(pos.x,ground_y+.047,pos.y)
 	if sit:base+=Vector3(.066,.106,.379)
 	_place(hero,base,arc_height)
@@ -1261,6 +1270,7 @@ func _tick_form(dt):
 		if spill>0.:_tick_form(spill)
 		return
 	if t+.000001>=duration:
+		if state=="wave" and swords and charge_echo==3 and not ending():follow_through=0.
 		art_step=-1
 		state="idle"
 		busy=false
@@ -1875,7 +1885,8 @@ func _combat_effects(step):
 	if state=="charge":
 		var tip=hero.steel_point(true)
 		var hand=hero.steel_point(false)
-		fx.gather(hand,tip,_charge_value(),charge_flash,_point(pos),hero.socket_point(hero.fingers))
+		if swords:fx.orbit(self,hand,tip)
+		else:fx.gather(hand,tip,_charge_value(),charge_flash,_point(pos))
 	if holding:fx.block(_point(pos),facing,block_age<parry_window())
 	if vortex>0.:fx.taiji(_point(pos),1.-vortex/VORTEX_TIME)
 	if not enemy:return
@@ -1936,6 +1947,10 @@ func tick(dt:float,active:bool):
 			cut_frame=false
 			elapsed+=step
 			if elapsed>=DURATION[swing]:state="idle"
+		if follow_through>=0.:
+			if state!="idle" or walking or sit or ending() or not swords or flight.hover or follow_through>=.528:
+				follow_through=-1.
+			else:follow_through+=step
 		if duel:_foe_tick(step)
 		else:_foe_ambient(step)
 		_foot_plane(step,old_z)
