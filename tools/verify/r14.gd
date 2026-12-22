@@ -171,6 +171,39 @@ func check_cancel():
 	check(flight.late==3 and flight.pass_age>=.923,"return deadline")
 	for b in a.swords.blades:check(not b.chasing and not b.strip.visible,"all blades at rest")
 
+func check_single():
+	fresh(OPEN)
+	var rig=a.swords
+	rig.pick_rng.seed=148
+	var previous=-1
+	var seen={}
+	for n in 9:
+		a.turn_toward(a.pos+DIRECTIONS[n%4])
+		key(KEY_R,true)
+		sim(.43)
+		var slot=rig.order[0]
+		seen[slot]=true
+		check(a.charge==1 and slot!=previous,"single draw changes slots")
+		check(rig.blades[slot].travel>.99 and rig.blades[slot].was_lit,"single ready at first note")
+		previous=slot
+		sim(.95)
+		for j in 3:
+			var b=rig.blades[j]
+			check(is_equal_approx(b.travel,float(j==slot)) and b.was_lit==(j==slot),"only selected blade leaves back")
+		key(KEY_R,false)
+		until(func():return a.waves.emitted==n+1)
+		check(rig.blades[slot].flight!=null and rig.docked()==2,"selected blade launches")
+		until(func():return a.waves.recalled==n+1 and a.state=="idle")
+		check(rig.docked()==3,"single returns")
+	check(seen.size()==3,"all three slots available")
+	key(KEY_R,true)
+	sim(.54)
+	a.command("release")
+	key(KEY_R,false)
+	sim(.48)
+	for b in rig.blades:check(b.travel==0. and not b.was_lit,"single cancel")
+	check(a.waves.emitted==9,"cancel does not fire")
+
 func check_rider():
 	fresh(OPEN)
 	tap(KEY_SPACE)
@@ -199,6 +232,7 @@ func run():
 	check_back()
 	check_walk()
 	check_rider()
+	check_single()
 	check_motion()
 	check_cancel()
 	print("R14 CHECKS ",checks," lite=",g.rig.lite," failures=",failed)

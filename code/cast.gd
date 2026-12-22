@@ -1030,7 +1030,7 @@ func _consume():
 				holding=false
 				hold=0.
 				_draw_limit=3 if shield>0. else 1
-				if swords:swords.prepare()
+				if swords:swords.prepare(_draw_limit)
 				state="prime"
 				busy=true
 				# A held follow-up can preload the draw during the long

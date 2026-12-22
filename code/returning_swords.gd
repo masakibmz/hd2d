@@ -47,6 +47,8 @@ class Blade extends MeshInstance3D:
 
 var blades:Array[Blade]=[]
 var order=[0,1,2]
+var pick_rng=RandomNumberGenerator.new()
+var last_single=-1
 var age=0.
 var anchor=Vector3.ZERO
 var style=0
@@ -121,6 +123,7 @@ func reset(actor,awaken=false):
 	dock_all()
 	age=0. if awaken else 2.
 	order=[0,1,2]
+	last_single=-1
 	tick(actor,0.)
 
 func dock(slot:int):
@@ -150,13 +153,22 @@ func docked()->int:
 		if not blade.flight:n+=1
 	return n
 
-func prepare():
+func prepare(limit:int):
 	# Reserve a free slot first. Only the next necessary slot may call
 	# back an airborne blade early.
 	order.clear()
 	for busy in [false,true]:
 		for i in 3:
 			if (blades[i].flight!=null)==busy:order.append(i)
+
+	if limit==1:
+		# Lock the chosen slot for the entire draw, through launch and recall.
+		var choices=order.slice(0,docked())
+		if choices.size()>1:
+			choices.erase(last_single)
+			var picked=choices[pick_rng.randi_range(0,choices.size()-1)]
+			order.erase(picked)
+			order.push_front(picked)
 
 func due(actor,slot:int)->float:
 	if actor.state!="charge":return INF
@@ -166,6 +178,7 @@ func due(actor,slot:int)->float:
 
 func launch(actor,w):
 	var i=order[w.ordinal]
+	if actor.charge_limit==1:last_single=i
 	var b=blades[i]
 	w.slot=i
 	b.flight=w
@@ -372,7 +385,11 @@ func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	if actor.hero.clip in [&"walk",&"walk_armed",&"run",&"run_armed",&"reverse",&"reverse_armed",&"brake",&"brake_armed"]:
 		origin+=Vector2(actor.hero.hip.x*(-1. if actor.hero.flip_h else 1.)*.68,clampf(actor.hero.hip.y+19.,-3.,3.))
 	var holding=actor.state=="charge" or (actor.state=="prime" and not actor.flight.hover)
-	if holding:
+	if holding and actor.charge_limit==1 and i==order[0]:
+		# A single note must seat even the slowest of the three by its first edge.
+		var progress=clampf((actor.elapsed-DEPART[0])/(actor.EDGES[0]-DEPART[0]),0.,1.)
+		b.draw_time=lerpf(DEPART[i],SEAT[i],progress)+maxf(0.,actor.elapsed-actor.EDGES[0])
+	elif holding and actor.charge_limit>1:
 		b.draw_time=minf(actor.elapsed,1.7)
 	elif not (actor.state=="wave" and lit):
 		b.draw_time=move_toward(minf(b.draw_time,SEAT[i]),0.,dt*3.65)
