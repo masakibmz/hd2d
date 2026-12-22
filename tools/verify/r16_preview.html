@@ -37,7 +37,7 @@ nav button{letter-spacing:1.5px;color:#c3c1ad;position:relative}
 nav button[aria-pressed=true]:after{display:none}nav button[aria-pressed=true]{background:var(--brush) center / 100% 88% no-repeat;transform:rotate(-2deg)}
 button{transition:color .16s,background-color .16s}
 #play{background:var(--brush) center/100% 90% no-repeat;color:var(--paper);font:19px brush;padding:8px 19px}
-.row{font-size:15px}#prev,#next{font-size:23px;font-family:Georgia;color:var(--gold);padding:1px 7px}
+.row{font-size:15px}#prev,#next{font-size:14px;font-family:inherit;color:var(--gold);padding:1px 7px}
 #form,#quality{background-color:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0;letter-spacing:1px}
 option{background:#172522}
 #range{appearance:none;background:transparent;height:22px}
@@ -49,8 +49,8 @@ option{background:#172522}
 <header><h1>槐渡问剑<img id="chop" alt=""></h1>
 <nav aria-label="教学表现"><button>残影示范</button><button>墨染时停</button><button>以声代字</button><button>剑谱残页</button></nav>
 <div class="pair"><label for="quality">教学提示</label><select id="quality"><option>完整</option><option>简略</option><option>关闭</option></select></div></header>
-<div class="row"><div class="pair"><span id="who"></span><select id="form" aria-label="招式"></select><button id="prev" aria-label="上一招">‹</button><button id="next" aria-label="下一招">›</button></div>
-<div class="pair"><button id="compare">原景对照</button><button id="camera" aria-pressed="true">镜头跟进</button><button id="try">亲手试招</button><button id="keys">改键</button></div></div>
+<div class="row"><div class="pair"><span id="who"></span><select id="form" aria-label="招式"></select><button id="prev" aria-label="上一招">上招</button><button id="next" aria-label="下一招">下招</button></div>
+<div class="pair"><button id="compare">原景对照</button><button id="camera" aria-pressed="true">镜头跟进</button><button id="try">亲手试招</button><button id="gestures">键印对照</button><button id="keys">改键</button></div></div>
 <div class="stage"><canvas width="1536" height="648" id="scene" aria-label="槐渡问剑招式试看" tabindex="0"></canvas><span id="mark"></span></div>
 <div class="bar"><button id="play">播放</button><button id="again">重看</button><input id="range" aria-label="拖动招式进度" type="range" min="0" max="1000" value="0"><span id="time"></span><span id="speed" class="small"></span>
 <button id="audio">开启声音</button><button id="full">全屏</button></div>
@@ -58,6 +58,8 @@ option{background:#172522}
 <details><summary>流畅档原图　·　1280 × 540</summary><div id="refs"></div>
 <p class="small">Godot 4.5.2　·　Iris Xe　·　R16 原版截图。上方为实机背景与游戏动作帧合成的交互试看，镜头、墨染和提示在本页演示。原图保留旧界面。</p></details>
 </main>
+<dialog id="gestureDialog"><canvas id="pairView" width="560" height="208" aria-label="点按与长按动画对照"></canvas>
+<div class="row"><span class="small">轻弹一下就松手。压住时等金圈合拢再放。</span><button id="back">返回</button></div></dialog>
 <dialog id="dialog"><div class="row"><strong>试看改键</strong><button id="close">完成</button></div><div id="bindings"></div><p id="keyHelp" class="small">点选一项，再按键盘单键。仅在此页生效。</p><button id="reset">恢复默认</button></dialog>
 <script>
 'use strict';
@@ -198,28 +200,97 @@ function stamp(key){
  }
  g.putImageData(m,0,0);seals.set(key,stamp);return stamp
 }
-// Compressed on hold. A single lifting stroke breaks the seal on release.
-function printKey(px,py,key,k=1,verb=''){
- const b=stamp(key),beat=beatAt(),u=ease((t-beat.from)/(D.rate*138));
- const pressing=verb==='按住',lift=verb==='松开';
- const at=take.draw+D.edges[id==='trio'?2:0]*1000;
- const open=lift?ease((t-at)/(D.rate*169)):0;
- const weight=pressing?.86:lift?.86+open*.25:1;
- const z=k*weight*(1+.13*(1-u));
- c.save();c.translate(px,py+5*(pressing||lift?1:0)-open*13);c.scale(z,z);c.rotate(-.067);
- c.globalAlpha*=.49+.51*u;
- c.shadowColor='#101d1acf';c.shadowOffsetY=4;c.shadowBlur=6;
- c.drawImage(b,-98,-66,196,132);c.shadowColor='transparent';
- if(pressing||lift){
-  c.save();
-  const dir=lift?-1:1;
-  c.translate(0,dir*(41+open*4));c.scale(1,-dir);
-  c.fillStyle=ink;c.fill(new Path2D('M-20 8 L0 -11 L20 8 L3 4 L0 2 L-5 4Z'));
-  c.fillStyle=paper;c.fill(new Path2D('M-18 7 Q-7 -1 0 -8 Q8 -1 17 6 Q8 4 0 -2Z'));
-  c.fillStyle=gold;c.fill(new Path2D('M-10 8 L0 1 L11 8 L0 5Z'));
-  c.restore()
+// Pressure is shown by the seal itself. The outer brush only belongs to a hold.
+function goldStroke(x,r,amount,alpha){
+ if(amount<=0||alpha<=0)return;
+ x.save();x.globalAlpha*=alpha;
+ const start=-Math.PI*.59,turn=2*Math.PI*amount;
+ // Sweep from a dry tail to a wet tip, with two finer hairs trailing the main cut.
+ function arc(radius,span,width,col,opacity){
+  x.save();x.globalAlpha*=opacity;x.beginPath();
+  const n=Math.max(2,Math.ceil(span*24));
+  for(let j=0;j<=2*n;j++){
+   const u=(j<=n?j:2*n-j)/n,a=start+u*span;
+   const w=(.22+.78*ease(u*4))*(.89+.15*Math.sin(a*3))*(.86+.14*Math.cos(a*19));
+   const d=radius+Math.sin(3*a+.5)*.62+(j<=n?1:-1)*width*w;
+   x.lineTo(d*Math.cos(a),d*Math.sin(a))
+  }
+  x.closePath();x.fillStyle=col;x.fill();x.restore()
  }
+ arc(r,turn,3.7,ink,.86);
+ arc(r,turn,2.45,gold,1);
+ arc(r-.35,turn,.89,paper,.97);
+ arc(r+4.3,turn*.89,.57,gold,.84);
+ arc(r-3.35,turn*.73,.38,paper,.67);
+ x.restore()
+}
+function paintSeal(x,key,kind,age,amount=0,released=-1){
+ const b=stamp(key),hold=kind==='hold',ready=released>=0;
+ const ratio=key.length>1?Math.max(1.18,key.length*.215+.36):1;
+ const down=ease(age/(hold?170:84));
+ const rebound=ease((age-84)/134),settle=ease((age-218)/106);
+ const lift=ready?ease(released/138):0;
+ const weight=hold?1.08-.265*down+.36*lift-.1*ease((released-138)/132)
+                  :1.13-.34*down+.30*rebound-.09*settle;
+ x.save();
+ x.translate(0,hold?5*down-11*lift:6*(down-rebound));x.rotate(-.067);
+ if(hold){
+  x.save();x.scale(ratio,1);
+  // A pale open track is visible before the press. Only the actual draw closes it.
+  goldStroke(x,42,1,.21*down);
+  goldStroke(x,42,amount,1-lift*.45);
+  if(ready){
+   const out=ease(released/340);
+   goldStroke(x,42+20*out,1,1-out);
+  }
+  x.restore()
+ }else if(age>=72&&age<332){
+  const out=ease((age-72)/260);
+  x.save();x.scale(ratio,1);x.strokeStyle=gold;x.lineWidth=2.2-out*1.7;
+  x.globalAlpha*=.87*(1-out);x.beginPath();x.arc(0,0,29+21*out,0,Math.PI*2);x.stroke();x.restore()
+ }
+ x.scale(weight,weight);
+ x.shadowColor='#101d1acf';x.shadowOffsetY=ready?7:3;x.shadowBlur=hold&&!ready?3:6;
+ x.drawImage(b,-98,-66,196,132);x.restore()
+}
+let waitAge=0;
+function printKey(px,py,key,k,beat){
+ const hold=!!beat.verb;
+ // Keep the same imprint across the buffered attack and the start of charging.
+ const first=beat.verb==='松开'?beats.at(-2):beat;
+ const age=(t-first.from)/D.rate+(waiting?waitAge:0);
+ let amount=0,released=-1;
+ if(hold){
+  const guard=id==='guard';
+  const until=guard?take.done:take.draw+D.edges[id==='trio'?2:0]*1000;
+  const from=guard?first.to:take.draw;
+  const pre=clamp((t-first.from)/(from-first.from));
+  amount=.18*ease(pre)+.82*clamp((t-from)/(until-from));
+  if(t>=until)released=(t-until)/D.rate+(waiting?waitAge:0);
+ }
+ c.save();c.translate(px,py);c.scale(k,k);
+ paintSeal(c,key,hold?'hold':'tap',hold?age:age%1400,amount,released);
  c.restore()
+}
+const period=2600;
+function compareSeals(ms){
+ const x=$('pairView').getContext('2d'),age=ms%period;
+ x.save();x.drawImage(art.silk,0,0,560,208);
+ x.fillStyle='#101b197a';x.fillRect(0,0,560,208);
+ const divider=x.createLinearGradient(0,12,0,190);
+ divider.addColorStop(0,'#e2bd8200');divider.addColorStop(.5,'#e2bd8260');divider.addColorStop(1,'#e2bd8200');
+ x.fillStyle=divider;x.fillRect(280,12,1,178);
+ for(const hold of [false,true]){
+  x.save();x.translate(hold?420:140,85);
+  txt(x,hold?'长 按':'点 按',0,90,24,paper,brush);
+  x.scale(1.26,1.26);
+  const elapsed=Math.max(0,age-210);
+  const release=elapsed-1570;
+  x.globalAlpha=ease(age/160)*(1-ease((age-2190)/320));
+  paintSeal(x,keys.attack_alt,hold?'hold':'tap',elapsed,hold?clamp(elapsed/1570):0,release);
+  x.restore()
+ }
+ x.restore()
 }
 function pulse(f){
  if(!hints()||take.draw<0)return;
@@ -371,16 +442,17 @@ function readout(){
  c.restore();
  c.save();c.globalAlpha=.36+.55*ease(wash);c.drawImage(margin,0,0,1280,540);c.restore();
  const hx=pos.x/1.2,hy=pos.y/1.2;
- const curr=beatAt();
+ let curr=beatAt();
+ if(!curr&&id==='guard'&&t>=beats[0].to&&t<take.done)curr=beats[0];
+ if(!curr&&take.draw>=0&&t>=beats.at(-2)?.to&&t<=beats.at(-1).from)curr=beats.at(-1);
  if(hints()&&!ghost&&curr){
   const extra=(keys[curr.key]?.length||1)>2?26:0;
   const ox=clamp(hx-(sky?128:66)*factor-extra,135,1180),oy=clamp(hy-48*factor,57,466);
   if(curr.key==='swap'){
    const cx=ox-33;
-   printKey(cx-42,oy,keys.swap,.86);printKey(cx+36,oy,keys.next,.86)
+   printKey(cx-42,oy,keys.swap,.86,curr);printKey(cx+36,oy,keys.next,.86,curr)
   }else{
-   const hold=curr.verb==='松开'&&t<take.draw+D.edges[id==='trio'?2:0]*1000;
-   printKey(ox,oy,keys[curr.key],1.01,hold?'按住':curr.verb)
+   printKey(ox,oy,keys[curr.key],1.01,curr)
   }
  }
  if(!ghost&&isFull()&&t>=take.done){
@@ -482,7 +554,7 @@ function plan(){
 }
 function update(dt){
  if(!run||loading)return;
- delta=dt;
+ delta=dt;waitAge=waiting?waitAge+dt:0;
  if(!waiting){
   const cur=beatAt();
   let dest=t+dt*rate();
@@ -505,7 +577,15 @@ function update(dt){
  draw()
 }
 function resetTime(){silence();waiting=false;ptr=-1;resolved.clear();t=start;wash=0;last=performance.now()}
+let demoStart=0,resume=false;
+$('gestures').onclick=()=>{
+ resume=run;run=false;silence();draw();demoStart=performance.now();
+ $('gestureDialog').showModal();compareSeals(0)
+};
+$('back').onclick=()=>$('gestureDialog').close();
+$('gestureDialog').onclose=()=>{run=resume;last=performance.now();draw()};
 function frame(now){
+ if($('gestureDialog').open)compareSeals(now-demoStart);
  const dt=clamp(now-last,0,65);last=now;update(dt);requestAnimationFrame(frame)
 }
 function replay(demo=false){
@@ -520,10 +600,10 @@ function status(){
  $('who').textContent=third?'剑谱':D.course.indexOf(id)>6?'闻砚 · 听潮坪':'沈霜 · 试剑坪';
  $('again').textContent=tab===0&&isFull()?'重看 '+keys.review:'重播';
  $('note').textContent=third?'左右键选招，也可把鼠标移到任一行。上下键留给换页。':
-  manualInput?(hints()?'印落按住，印起松手。试看会在操作点等你，也可轻点画面。':'提示已隐藏。轻点画面可继续试招，或切回完整提示。'):
+  manualInput?(hints()?'轻弹就点按，金圈合拢再松手。试看会在操作点等你。':'提示已隐藏。轻点画面可继续试招，或切回完整提示。'):
   [isFull()?'按本招用键跳过示范，按 '+keys.review+' 重看。选择「亲手试招」跟着键印练习。':'此档不播残影。可切回完整提示查看示范。',
    '看剑尖，也看肩头。切换「镜头跟进」对比远近两种构图。',
-   id==='trio'?'印落按住，印起松手。三刃依次亮起，听到第二响放剑。':'印落按住。一声即放。'][tab];
+   id==='trio'?'按住出剑。第二响，金圈合拢，松手放剑。':'按住出剑。一声即放。'][tab];
  $('compare').textContent=compare?'返回试看':'原景对照';
  $('audio').textContent=muted?'开启声音':'关闭声音';
  toggle('compare',compare);toggle('camera',following);toggle('try',manualInput);
@@ -629,7 +709,7 @@ function keyboard(e){
   }
   keys[capture]=key;capture='';bindings();$('keyHelp').textContent='已更新。仅在此页生效。';return
  }
- if(e.repeat||loading)return;
+ if(e.repeat||loading||$('gestureDialog').open)return;
  if(e.target.tagName==='SELECT'&&e.key.startsWith('Arrow')&&tab!==3)return;
  if(['ArrowLeft','ArrowRight'].includes(key)){
   if(e.type==='keydown')choose(row+(key==='ArrowLeft'?-1:1));

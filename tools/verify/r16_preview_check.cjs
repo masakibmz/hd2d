@@ -17,9 +17,33 @@ const {pathToFileURL}=require('node:url');
    if(form==='blade')ghost=false;
    run=false;jumpTo(ms);
   },[tabIndex,form,ms]);
-  const uri=await page.locator('canvas').evaluate(canvas=>canvas.toDataURL());
+  const uri=await page.locator('#scene').evaluate(canvas=>canvas.toDataURL());
   require('node:fs').writeFileSync(path.join(folder,tabIndex+'-'+form+'.png'),Buffer.from(uri.split(',')[1],'base64'));
  }
+ // Export a loop from the exact stamp renderer used in the interactive page.
+ await page.click('#gestures');
+ assert(await page.evaluate(()=>$('gestureDialog').open&&!run));
+ const frames=await page.evaluate(()=>{
+  const out=[];
+  for(let ms=0;ms<period;ms+=40){
+   compareSeals(ms);
+   out.push($('pairView').toDataURL().split(',')[1])
+  }
+  return out
+ });
+ await page.click('#back');
+ const sharp=require('sharp');
+ const pixels=[];
+ for(const png of frames)pixels.push(await sharp(Buffer.from(png,'base64')).ensureAlpha().raw().toBuffer());
+ assert.equal(frames.length,65);
+ for(const [i,j] of [[5,8],[8,14],[16,33],[42,48]])assert(!pixels[i].equals(pixels[j]));
+ const gif=path.join(folder,'press.gif');
+ await sharp(Buffer.concat(pixels),{raw:{width:560,height:208*frames.length,pageHeight:208,channels:4}})
+  .gif({loop:0,delay:frames.map(()=>40),dither:0,effort:4,keepDuplicateFrames:true}).toFile(gif);
+ const meta=await sharp(gif,{animated:true}).metadata();
+ assert.equal(meta.pages,65);
+ assert.equal(meta.pageHeight,208);
+ assert.equal(meta.loop,0);
  const counts=await page.evaluate(()=>{
   section(0);
   const check=(v,name)=>{if(!v)throw Error(name)};
@@ -62,7 +86,19 @@ const {pathToFileURL}=require('node:url');
    accept(keys.parry);for(let i=0;i<14;i++)update(16);
    check(wash===0,'restore')
   }
-  mode=0;section(3);
+  mode=0;section(2);manualInput=true;
+  for(const form of ['single','trio']){
+   choose(list[2].indexOf(form));replay(false);
+   const hold=beats.at(-2),lift=beats.at(-1);
+   jumpTo(hold.to);accept(keys.attack_alt);
+   update(10);check(beatAt()===lift&&rate()===.24,'keep seal depressed');
+   const ready=take.draw+D.edges[form==='trio'?2:0]*1000;
+   jumpTo(ready-50);accept(keys.attack_alt,true);
+   check(t===hold.from,'early lift');
+   jumpTo(ready+20);accept(keys.attack_alt,true);
+   check(t===lift.to&&resolved.has(lift),'release on closed circle')
+  }
+  manualInput=false;section(3);
   for(let i=0;i<D.moves.length;i++){choose(i);jumpTo((end+start)/2)}
   run=false;
   return {courses:total,skills:D.moves.length,frames:Object.values(D.takes).reduce((n,k)=>n+k.frames.length,0)}
