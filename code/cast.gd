@@ -138,6 +138,9 @@ var match_age=0.
 var invulnerable=0.
 var stun_left=0.
 var arc_height=0.
+var ride_requested=false
+var ride_height=0.
+var sprint_time=0.
 var lock=0.
 var pause_hit=0.
 var hero_hurt=0.
@@ -378,7 +381,7 @@ func equip(index:int):
 	hero.equip(index)
 	_bind_outline()
 	for e in fx.echoes:
-		if e.body==hero and e.node.material_override.get_shader_parameter("trail")!=hero.TINGMING:
+		if e.body==hero and e.node.material_override.get_shader_parameter("trail") not in [hero.TINGMING,hero.WIND]:
 			e.node.material_override.set_shader_parameter("equipment",index)
 	if fx.sheets:fx.sheets.brush.style=index
 
@@ -460,6 +463,8 @@ func heal():
 	qi_wait=0.
 
 func press_reset():
+	_land()
+	sprint_time=0.
 	follow_through=-1.
 	flight.reset()
 	hold=0.
@@ -810,6 +815,7 @@ func _foot(landed=false):
 				surface="water"
 	var p=_point(feet,.068)
 	if landed:_impulse(p,dir,"landing",1.16)
+	elif soaring() and gait.foot==0 and surface!="water":_impulse(p,dir,"lift",.72)
 	if surface=="water":
 		p.y=maxf(world.RIVER+.031,p.y)
 		_splash(feet,dir,1.194 if landed else .875)
@@ -832,10 +838,11 @@ func can_execute():
 	return duel and foe_move=="broken" and pos.distance_squared_to(enemy_pos)<=2.24*2.24
 
 func _step_length():
-	if state in ["prime","charge"]:return 1.18/3.
-	if holding:return (1.76 if duel else 1.54)/3.
-	if duel:return 4.11*4./13.
-	return Motion.RUN if speed.length()>3.36 else Motion.WALK
+	if state in ["prime","charge"]:return Motion.CHARGE_SPEED/3.
+	if holding:return (Motion.GUARD_SPEED if duel else 1.54)/3.
+	if duel:return Motion.DUEL_SPEED*4./13.
+	if sprint_time>=1.2:return 2.10
+	return Motion.RUN if speed.length()>4. else Motion.JOG
 
 func _charge_value():
 	if state in ["prime","charge"]:
@@ -974,6 +981,8 @@ func _consume():
 		return
 	intent.clear()
 	if key=="execute" and not can_execute():return
+	_land()
+	sprint_time=0.
 	if key!="attack":intent.primary=0
 	if key not in ["ultimate","flight"]:intent.flight=false
 	if key not in ["attack","ultimate","flight"] and flight.hover:flight.ground(self)
@@ -1168,14 +1177,46 @@ func _taiji():
 			fx.burst(_eye(enemy_pos),"ink",7,facing)
 			tremor.emit(.044)
 
+func riding():
+	return ride_requested or ride_height>0.
+
+func toggle_ride():
+	if sit or duel or busy or state!="idle" or flight.heart>0. or flight.coda:return
+	ride_requested=not ride_requested
+	sprint_time=0.
+	follow_through=-1.
+	gait.clear(_dir_index(facing))
+	if ride_requested:sound.emit("draw",_point(pos),-9.)
+
+func _land():
+	if not riding():return
+	ride_requested=false
+	ride_height=0.
+	arc_height=0.
+
+func soaring():
+	return sprint_time>=1.2 and walking and state=="idle" and gait.phase==""
+
 func _free_move(dt):
 	var input=_movement()
 	var charging=state in ["prime","charge"]
-	var sprint=not duel and not world.arena and prefs.down("dash")
-	var target_speed=Motion.SPRINT_SPEED if sprint else Motion.WALK_SPEED
-	if duel:target_speed=4.11
-	if holding:target_speed=1.76 if duel else 1.54
-	if charging:target_speed=1.18
+	var sprint=not duel and not world.arena and prefs.down("dash") and not riding()
+	var target_speed=Motion.SPRINT_SPEED if sprint else Motion.JOG_SPEED
+	if not sprint or state!="idle" or input.dot(speed)<4. or not gait.traveling:
+		sprint_time=0.
+	elif world.map!="room":
+		sprint_time+=dt
+		if sprint_time>=1.2:
+			target_speed=Motion.SOAR_SPEED
+			armed=false
+	if duel:target_speed=Motion.DUEL_SPEED
+	if holding:target_speed=Motion.GUARD_SPEED if duel else 1.54
+	if charging:target_speed=Motion.CHARGE_SPEED
+	if riding():
+		ride_height=move_toward(ride_height,1. if ride_requested else 0.,dt*4.5)
+		arc_height=smoothstep(0.,1.,ride_height)*(1.15+.07*sin(cycle*4.7))
+		target_speed=Motion.RIDE_SPEED if ride_requested else Motion.JOG_SPEED
+		if not riding():_foot(true)
 	if state=="sheathe" and (elapsed>.25 or input!=Vector2.ZERO):
 		armed=false
 		state="idle"
@@ -1187,7 +1228,7 @@ func _free_move(dt):
 	elif input!=Vector2.ZERO:facing=input
 	var prev=pos
 	var incoming=speed
-	speed=gait.propel(dt,speed,input*target_speed,not duel and state=="idle")
+	speed=gait.propel(dt,speed,input*target_speed,not duel and state=="idle" and not riding())
 	if gait.brake_dust:
 		if world.ground(pos)=="water":_splash(pos,gait.drift,.57)
 		else:fx.burst(_point(pos),"dust",9,-gait.drift,.73)
@@ -1196,6 +1237,7 @@ func _free_move(dt):
 	gait.advance(dt,pos-prev,_step_length(),true,target_speed)
 	step_beat=gait.beat
 	walking=gait.traveling
+	if riding() or flight.hover:return
 	if gait.contact:_foot()
 	if gait.stopped and state=="idle" and gait.phase not in ["brake","reverse"]:
 		_impulse(_point(pos),gait.drift,"stop",.773)
@@ -1249,7 +1291,7 @@ func _tick_form(dt):
 	elif world.npcs.has("dummy") and facing.dot(_toward(pos,world.npcs.dummy))>.85:
 		distance=minf(distance,maxf(0.,pos.distance_to(world.npcs.dummy)-.94))
 	_travel(facing*distance)
-	if t>gap+.106 and dir!=Vector2.ZERO and state not in ["execute","art"] and not (state=="wave" and waves.awaiting_cut()):_travel(dir*dt*1.895)
+	if t>gap+.075 and dir!=Vector2.ZERO and state not in ["execute","art"] and not (state=="wave" and waves.awaiting_cut()):_travel(dir*dt*2.55)
 	if state!="wave" and not whoosh_sent and t>=gap-.062:
 		whoosh_sent=true
 		sound.emit("swing%d"%[0,1,2,3,1,2,2][swing],_point(pos),-6.6)
@@ -1871,7 +1913,7 @@ func _foe_ambient(dt):
 
 
 func _combat_effects(step):
-	if wenyan and swords:fx.flight_ink(self)
+	if (wenyan and swords) or riding() or (fx.flock and fx.flock.visible):fx.flight_ink(self)
 	if state=="art" and cut_frame and step>0. and art_step in [0,1]:
 		fx.echo()
 	if shield>0.:

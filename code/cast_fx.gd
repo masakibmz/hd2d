@@ -925,7 +925,7 @@ func end():
 		var width=source.pixel_size*source.pivot.x*2.
 		var mask=e.node.material_override
 		mask.set_shader_parameter("front_sheet",source.atlas)
-		mask.set_shader_parameter("front_weapon",-1 if source.atlas==source.TINGMING else source.equipment)
+		mask.set_shader_parameter("front_weapon",-1 if source.atlas!=source._base_atlas else source.equipment)
 		mask.set_shader_parameter("front_cell",source.cell)
 		mask.set_shader_parameter("mirror",source.flip_h)
 		mask.set_shader_parameter("center_world",source.global_position)

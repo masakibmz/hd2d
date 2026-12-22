@@ -239,7 +239,7 @@ func step_study():
 	event(KEY_D,true)
 	for j in 127:
 		act()
-		if a.hero.clip==&"walk" and j>18:await shot("小步%d"%(a.hero.frame+1))
+		if a.hero.clip==&"run" and j>18:await shot("小步%d"%(a.hero.frame+1))
 	release()
 	for j in 32:
 		act()
@@ -250,7 +250,7 @@ func step_study():
 		event([KEY_S,KEY_W][index],true)
 		for j in 122:
 			act()
-			if a.hero.clip==&"walk" and j>19:await shot(("正步" if index==0 else "背步")+str(a.hero.frame+1))
+			if a.hero.clip==&"run" and j>19:await shot(("正步" if index==0 else "背步")+str(a.hero.frame+1))
 		release()
 		act(40)
 	a.warp(Vector2(0,.4))

@@ -351,7 +351,7 @@ export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)
   }
 
   function sleeve(shoulder,wrist,near,guide=false){
-    if(d.palmIn){
+    if(d.palmIn||d.behind){
       // Bent arms overlap when viewed down the blade. Use two separate
       // lengths of cloth so the dropped elbow cannot collapse into a cuff.
       const elbow=near?d.elbow:d.freeElbow;
@@ -523,22 +523,24 @@ export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)
   const mudra=d.sign!=null;
   const reachAcross=aiming||mudra||body==="guard"||body==="parry"||body==="bind";
   if(!reachAcross)sleeve(freeBase,off,false);
+  if(d.behind&&!back)sleeve(armBase,hand,true);
   if(back){
     // The sword travels in front of the chest. In a rear view the back
     // of the coat, the reed hat and the ponytail occlude that crossing.
     if(reachAcross)sleeve(freeBase,off,false,aiming);
-    sleeve(armBase,hand,true);
+    if(!d.behind)sleeve(armBase,hand,true);
     if(armed)steel();
   }
   coat();
   if(back)sheath();
+  if(back&&d.behind)sleeve(armBase,hand,true);
   face();
   collar();
   if(back)looseHair();
   if(!back){
     if(reachAcross&&!aiming)sleeve(freeBase,off,false);
     if(aiming)sleeve(at(n,side?4:-4,3),off,false,!d.palmIn);
-    sleeve(armBase,hand,true);
+    if(!d.behind)sleeve(armBase,hand,true);
     if(armed)steel();
   }
   if(d.palmIn&&!back){
@@ -554,12 +556,17 @@ export function draw(clip,i,f,isRival=false,weapon=null,d=pose(clip,i,f,isRival)
     p.line(skin,-1,0,3,0);p.line(ivory,-1,-1,4,-1);
     p.dot(bone,4,-1);p.dot(skinShade,-1,1,0,1);
   }
-  if(mudra){
+  if(mudra&&!(back&&d.behind)){
     const axis=dir(d.sign),p=brush(off,axis,perp(axis));
     p(ink,-2,-2,6,-2,6,1,1,1,0,3,-2,2);
     p(skinShade,-1,-1,1,-1,1,1,-1,2);
     p.line(ivory,0,-1,5,-1);p.line(skin,0,0,4,0);
     p.dot(bone,4,-1);p.dot(skin,0,1);
+    if(d.behind){
+      p.line(skinShade,2,0,5,0);
+      p.line(skin,1,1,5,1);
+      p.dot(ivory,5,1);
+    }
   }
   if(sitting){
     const cup=brush(hand);

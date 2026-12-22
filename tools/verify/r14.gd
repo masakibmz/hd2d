@@ -81,7 +81,7 @@ func check_walk():
 					check(current[i].distance_to(prior[i])<.37,"pivot continuity")
 				check(not b.was_lit and b.flight==null and not b.chasing,"walking sockets")
 			prior=current
-		check(a.gait.traveling and a.hero.clip==&"walk_armed","walking "+str(path))
+		check(a.gait.traveling and a.hero.clip==&"run_armed","jogging "+str(path))
 		if path==[3]:
 			check(a.hero.look==2 and absf(prior[0].x)<.12,"north on spine")
 	for k in dirs:key(k,false)

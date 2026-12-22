@@ -116,8 +116,8 @@ func atlas(role,frames):
 
 func move_check():
 	for f in 4:
-		label="walk %d"%f
-		start([Vector2(0,.4),Vector2(0,.4),Vector2(0,2.55),Vector2(2.21,.4)][f],Vector2.DOWN)
+		label="jog %d"%f
+		start([Vector2(0,.4),Vector2(0,.4),Vector2(0,3.55),Vector2(2.21,.4)][f],Vector2.DOWN)
 		event(KEYS[f],true)
 		var cels={}
 		var first
@@ -127,14 +127,14 @@ func move_check():
 			step()
 			if j==ceili(hz*.2):first=a.pos
 			if j>ceili(hz*.2) and a.gait.contact:contacts+=1
-			if a.hero.clip==&"walk" and a.hero.look==f:
+			if a.hero.clip==&"run" and a.hero.look==f:
 				cels[a.hero.frame]=true
 				check(a.hero.flip_h==(f==3),"mirror")
 				check(a.shadow_caster.animation==a.hero.animation and a.shadow_caster.frame==a.hero.frame,"consistent shadow")
 		end=a.pos
-		check(cels.size()==8,"eight walk cels")
+		check(cels.size()==8,"eight jog cels")
 		var speed=first.distance_to(end)/((hz-ceili(hz*.2))*dt)
-		check(absf(speed-2.1)<.012,"walk speed "+str(speed))
+		check(absf(speed-3.4)<.012,"jog speed "+str(speed))
 		check(contacts in [2,3],"natural footstep count")
 		release()
 		cels.clear()
@@ -142,7 +142,7 @@ func move_check():
 			step()
 			if a.hero.clip==&"close":cels[a.hero.frame]=true
 		check(cels.size()==2 and a.hero.clip==&"idle","close and settle")
-		check(end.distance_to(a.pos)<.092,"walk coast only")
+		check(end.distance_to(a.pos)<.10,"jog coast only")
 	label="obstacle"
 	start(Vector2(.0,.4),Vector2.UP)
 	event(KEY_W,true)
@@ -175,6 +175,42 @@ func move_check():
 		step()
 		if a.hero.clip==&"brake":brake[a.hero.frame]=true
 	check(brake.size()==5 and a.hero.clip==&"idle","brake and settle")
+
+func travel_check():
+	label="travel"
+	start(Vector2(0.,.4))
+	g.ink.progress.three_swords=false
+	tap(KEY_SPACE)
+	check(not a.riding(),"ride locked")
+	g.ink.progress.three_swords=true
+	tap(KEY_SPACE)
+	step(ceili(.1*hz))
+	check(a.hero.clip==&"mount" and a.arc_height>0.,"lift")
+	step(ceili(.25*hz))
+	check(a.riding() and a.arc_height>1. and a.hero.clip==&"float","hover on release")
+	check(a.fx.flock and a.fx.flock.visible and a.hero.atlas==a.hero.WIND,"sword and pose")
+	event(KEY_D,true)
+	step(ceili(.35*hz))
+	check(a.hero.clip==&"glide" and a.pos.x>2. and a.speed.x>8.5,"moving on sword")
+	tap(KEY_SPACE)
+	step(ceili(.35*hz))
+	check(not a.riding() and a.arc_height==0. and not a.fx.flock.visible,"touchdown")
+	tap(KEY_SPACE)
+	step(ceili(.3*hz))
+	tap(KEY_R)
+	step()
+	check(not a.riding() and a.hero.atlas!=a.hero.WIND,"attack dismounts")
+	start(Vector2(-5.,.4))
+	event(KEY_D,true)
+	event(KEY_SHIFT,true)
+	step(ceili(.8*hz))
+	check(is_equal_approx(a.speed.x,6.2) and not a.soaring(),"sprint first")
+	step(ceili(.7*hz))
+	check(a.hero.clip==&"soar" and is_equal_approx(a.speed.x,7.5) and a.qi==100.,"long stride")
+	release()
+	step(ceili(.25*hz))
+	check(not a.soaring() and a.speed==Vector2.ZERO,"stop light step")
+	g.ink.progress.three_swords=false
 
 func sword_check():
 	start()
@@ -488,6 +524,31 @@ func bout():
 	a.start_duel()
 	sounds.clear()
 
+func duel_motion():
+	label="duel movement"
+	bout()
+	g.ink.progress.three_swords=true
+	tap(KEY_SPACE)
+	check(not a.riding(),"no travel in duel")
+	g.ink.progress.three_swords=false
+	event(KEY_A,true)
+	step(ceili(.14*hz))
+	check(is_equal_approx(a.speed.x,-5.3),"strafe")
+	event(KEY_A,false)
+	event(KEY_D,true)
+	step(ceili(.065*hz))
+	check(is_equal_approx(a.speed.x,5.3),"reverse")
+	event("R",true)
+	step(ceili(.14*hz))
+	check(a.holding and is_equal_approx(a.speed.x,2.5),"guard")
+	release()
+	step(ceili(.35*hz))
+	event(KEY_A,true)
+	event(KEY_R,true)
+	step(ceili(.25*hz))
+	check(a.state=="charge" and is_equal_approx(a.speed.x,-1.8),"charging")
+	release()
+
 func tell(kind,margin):
 	for i in 6*hz:
 		if a.foe_move=="tell" and a.foe_kind==kind and a._windup()-a.foe_time<=margin:return
@@ -632,6 +693,7 @@ func run():
 		label="district"
 		mount("town",Vector2(0,.4))
 		move_check()
+		travel_check()
 		mount("ridge",PRACTICE)
 		sword_check()
 		unshielded_check()
@@ -639,6 +701,7 @@ func run():
 		routes_check()
 		evade_check()
 		incoming_check()
+		duel_motion()
 		check(g.sheets.brush.bank.size()==16 and g.sheets.steals==0,"pooled effects")
 		print("RATE ",hz," checks=",tests," errors=",failed.size())
 		await process_frame

@@ -41,7 +41,7 @@
       "foothill":"回残碑亭"
     },
     "practice":"按 {art} 起盾，长按 {attack} 或 {attack_alt}，听到第二响松手出三刃。移步可引剑回穿。\n点 {flight} 掠过木桩。六道剑痕亮齐，按 {ultimate} 开阵。\n阵中按住 {flight} 连追，松手留势，点 {attack} 接空中剑。再按 {ultimate} 收势。",
-    "learned":"剑意化三　·　盾内起手，两响三刃。剑去伤身，回锋削势。",
+    "learned":"剑意化三　·　盾内起手，两响三刃。剑去伤身，回锋削势。空格御剑，再按落地。",
     "again":"拓纸上三道墨痕，一道比一道淡。最浅的那道，恰好落在你收剑的地方。"
   },
   "time_of_day": {
@@ -86,7 +86,7 @@
     "prompt_enter_ridge": "往镇北山道",
     "prompt_return_town": "回槐渡镇",
     "prompt_inspect": "细看",
-    "hint_controls": "{up}{left}{down}{right} 移动　{dash} 疾跑／闪避　{interact} 交互／处决　{attack} 或 {attack_alt} 出剑／蓄力　{parry} 卸势　{guard} 格挡　{taiji} 太极　{art} 退亦有方　{task} 任务　Esc 设置",
+    "hint_controls": "{up}{left}{down}{right} 移动　{dash} 疾跑／闪避　空格 御剑起落　{interact} 交互／处决　{attack} 或 {attack_alt} 出剑／蓄力　{parry} 卸势　{guard} 格挡　{taiji} 太极　{art} 退亦有方　{task} 任务　Esc 设置",
     "prompt_drink_tea": "讨碗凉茶",
     "prompt_toss_coin": "投铜钱许愿",
     "duel_banner": "试剑坪 · 切磋",

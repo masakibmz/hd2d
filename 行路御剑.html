@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>行路御剑 · 槐渡问剑</title>
+<style>
+body{margin:0;background:#192828;color:#eee3ca;font:17px/1.7 "Songti SC",serif}
+main{max-width:1080px;margin:auto;padding:5vh 5vw}
+header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(30px,5vw,50px);letter-spacing:.2em;font-weight:400;margin:0 auto 0 0}
+header span,output{color:#d8b679;letter-spacing:.12em}
+nav{margin:24px 0 14px}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:1px solid #78867b;padding:4px 16px}
+button:hover,button[aria-pressed=true]{color:#1e302f;background:#e2c68e}
+section{display:grid;grid-template-columns:repeat(4,1fr);background:radial-gradient(ellipse at 50% 35%,#ebe2ca,#a6bcb1);color:#25413d;border-block:3px double #847451}
+figure{margin:0;text-align:center;padding:18px 0;border-right:1px solid #24383125}
+canvas{display:block;width:100%;image-rendering:pixelated}
+figcaption{letter-spacing:.3em}
+footer{margin-top:18px}
+output{margin-left:auto}
+p{color:#c2c8b9}
+@media(max-width:700px){section{grid-template-columns:repeat(2,1fr)}button{padding:4px 8px}}
+</style>
+<main>
+<header><h1>行路御剑</h1><span>槐渡问剑　·　身法图录</span></header>
+<nav aria-label="动作"><button>起剑</button><button>悬停</button><button>御风</button><button>落地</button><button>轻功疾行</button></nav>
+<section></section>
+<footer><button id="play">暂停</button><button id="prev">上一帧</button><button id="next">下一帧</button><output></output></footer>
+<p>空格起剑，再按落地。行剑时一手负于腰后，一手并指成诀。按住 Shift 持续疾跑可施展轻功。</p>
+<p>此页只展示人物原画。起落放慢播放，脚下飞剑与风痕由游戏实时绘制。用左右方向键逐帧查看。</p>
+</main>
+<script>
+const sheet=new Image(), buttons=[...document.querySelectorAll('nav button')];
+const views=['正面','右侧','背面','左侧'].map(label=>{
+  const figure=document.createElement('figure');
+  figure.innerHTML='<canvas width="80" height="80"></canvas><figcaption>'+label+'</figcaption>';
+  document.querySelector('section').append(figure);
+  return figure.firstChild.getContext('2d');
+});
+let action=1,frame=0,running=true;
+function paint(){
+  if(!sheet.naturalWidth)return;
+  const column=action===3?7-frame:frame;
+  views.forEach((ctx,i)=>{
+    const row=[3,1,2,3,0][action]*3+[0,1,2,1][i];
+    ctx.clearRect(0,0,80,80);
+    ctx.save();
+    if(i===3){ctx.translate(80,0);ctx.scale(-1,1)}
+    ctx.drawImage(sheet,column*128+24,row*128+26,80,80,0,0,80,80);
+    ctx.restore();
+  });
+  document.querySelector('output').textContent='第 '+(frame+1)+' 帧 / 8';
+}
+function select(i){
+  action=i;frame=0;
+  buttons.forEach((b,n)=>b.setAttribute('aria-pressed',n===i));
+  paint();
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i));
+function run(on){
+  running=on;
+  document.querySelector('#play').textContent=on?'暂停':'播放';
+}
+function step(delta){frame=(frame+delta+8)%8;paint()}
+document.querySelector('#play').onclick=()=>run(!running);
+document.querySelector('#prev').onclick=()=>{run(false);step(-1)};
+document.querySelector('#next').onclick=()=>{run(false);step(1)};
+document.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();run(false);step(e.key==='ArrowLeft'?-1:1)}
+};
+sheet.onload=()=>{select(1);setInterval(()=>{if(running)step(1)},95)};
+sheet.src='assets/sprites/hero/wind.png';
+</script>
+</html>

@@ -4,10 +4,16 @@ extends RefCounted
 const SPAN=.084
 const TURN_ARC=.18
 const MID=SPAN*.5
-const WALK_SPEED=2.10
-const SPRINT_SPEED=4.56
-const WALK=WALK_SPEED/3.
-const RUN=SPRINT_SPEED*4./13.
+const JOG_SPEED=3.40
+const SPRINT_SPEED=6.20
+const SOAR_SPEED=7.50
+const RIDE_SPEED=8.60
+const DUEL_SPEED=5.30
+const GUARD_SPEED=2.50
+const CHARGE_SPEED=1.80
+const RUN=1.63
+const JOG=1.06
+const TURN_TIME=.18
 var face=0
 var toward=0
 var turn=SPAN
@@ -66,7 +72,7 @@ func clear(dir=0):
 
 func phase_cell():
 	if phase=="":return -1
-	return mini(1 if phase=="close" else 4,floori(phase_time*12.))
+	return mini(1 if phase=="close" else 4,floori(phase_time*(12. if phase=="close" else 5./TURN_TIME)))
 
 func begin_phase(name):
 	phase=name
@@ -85,22 +91,22 @@ func propel(dt:float,velocity:Vector2,goal:Vector2,exploring=false)->Vector2:
 	if not exploring:phase=""
 	if phase!="":
 		phase_time+=dt
-		if phase_time>=(2./12. if phase=="close" else 5./12.):phase=""
+		if phase_time>=(2./12. if phase=="close" else TURN_TIME):phase=""
 		if goal!=Vector2.ZERO and phase in ["close","brake"]:phase=""
 
 	if not target.is_equal_approx(goal) or (blend==1. and not velocity.is_equal_approx(target)):
 		if exploring and traveling:
 			if goal==Vector2.ZERO and velocity.length()>.24:
-				begin_phase("brake" if velocity.length()>3.36 else "close")
-			elif goal.dot(velocity)<-.68*velocity.length()*goal.length() and velocity.length()>3.3:
+				begin_phase("brake" if velocity.length()>4. else "close")
+			elif goal.dot(velocity)<-.68*velocity.length()*goal.length() and velocity.length()>4.:
 				begin_phase("reverse")
 		target=goal
 		previous=velocity
 		blend=0.
-		duration=.058 if goal==Vector2.ZERO else .126 if velocity.dot(goal)<-.37 else .104
-		if phase=="brake":duration=.157
-		elif phase=="reverse":duration=.282
-		elif exploring and goal.length()>3.36:duration=.154
+		duration=.05 if goal==Vector2.ZERO else .065 if velocity.dot(goal)<-.37 else .078
+		if phase=="brake":duration=.09
+		elif phase=="reverse":duration=.13
+		elif exploring and goal.length()>4.:duration=.09
 	blend=minf(1.,blend+dt/duration)
 	var f=smoothstep(0.,1.,blend)
 	return target if blend>=1. else previous.lerp(target,f)

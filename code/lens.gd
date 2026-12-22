@@ -514,7 +514,7 @@ func tick(dt,p,snap=false,fighting=false,opponent=Vector2.ZERO):
 	pan=pan.lerp(desired_pan,blend)
 	zoom=lerpf(zoom,key_zoom,blend)
 	distance=lerpf(distance,dist*zoom,blend)
-	target=target.lerp(dest,blend)
+	target=target.lerp(dest,blend if snap or photo or chair else 1.-exp(-dt*11.5))
 	aim=target+Vector3(pan.x,0,pan.y)
 	if L.map=="room":
 		var margin=maxf(1.181,10.82-distance*.61)

@@ -432,13 +432,14 @@ func _shock(a,f):
 				_line(1,q-span*.81,q+span*.52,.014,_c(PALE[2],gain*.84))
 
 func flight_ink(a):
+	if not flock:_make_flock()
 	shown=0
 	var f=a.flight
 	var t=a.elapsed
 	if f.pass_age<.87:_late_blades(a,f)
 	if (f.move=="fall" and f.hit) or f.coda:
 		if fall_fade(f)>.001:_merge(a,f,f.BEAT.fall[0]+f.after)
-	if f.hover or f.move=="gather":_rider(a,f,t)
+	if a.riding() or f.hover or f.move=="gather":_rider(a,f,t)
 	match f.move:
 		"gather":_array(a,f,t)
 		"fall":

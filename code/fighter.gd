@@ -6,6 +6,9 @@ const RIVAL=preload("res://assets/sprites/rival/frames.tres")
 const SOCKETS=preload("res://assets/sprites/armory/sockets.png")
 const ANCHORS=preload("res://assets/sprites/armory/sockets.tres")
 const TINGMING=preload("res://assets/sprites/tingming/tingming.png")
+const WIND=preload("res://assets/sprites/hero/wind.png")
+const WIND_POINTS=preload("res://assets/sprites/hero/wind.tres")
+const WIND_CLIPS=[&"soar",&"float",&"glide",&"mount"]
 const STANCE=preload("res://assets/sprites/tingming/points.tres")
 const FORMS=[&"rise",&"return",&"drive",&"moon",&"thrust",&"release",&"execute"]
 const FACES=["_front","_side","_back","_side"]
@@ -79,12 +82,22 @@ func _with_sky()->SpriteFrames:
 			cel.atlas=base
 			cel.region=Rect2(row[1][i]*128,row[1][i+1]*128,128,128)
 			_mounted.add_frame(id,cel)
+	var points:PackedInt32Array=WIND_POINTS.get_meta("points")
+	for row in WIND_CLIPS.size()*3:
+		var id=StringName(String(WIND_CLIPS[row/3])+FACES[row%3])
+		_mounted.add_animation(id)
+		marks[id]=points.slice(row*8*MARK_STRIDE,(row+1)*8*MARK_STRIDE)
+		for i in 8:
+			var cel=AtlasTexture.new()
+			cel.atlas=WIND
+			cel.region=Rect2(i*128,row*128,128,128)
+			_mounted.add_frame(id,cel)
 	_mount_stance(marks)
 	_mounted.set_meta("marks",marks)
 	return _mounted
 
 func bind_sword(mat:ShaderMaterial):
-	mat.set_shader_parameter("equipment",-1 if atlas==TINGMING else equipment)
+	mat.set_shader_parameter("equipment",-1 if atlas!=_base_atlas else equipment)
 	if equipment>=0:mat.set_shader_parameter("sockets",SOCKETS)
 
 func equip(index:int):
@@ -95,7 +108,7 @@ func equip(index:int):
 	_weapon_marks()
 
 func _weapon_marks():
-	if equipment<0 or _pose_style>=0:return
+	if equipment<0 or atlas!=_base_atlas:return
 	# The same atlas slot drives cuffs, fingers, point glints and the
 	# cutting line. Mirroring is applied once, in steel_point.
 	var slot=int(cell.y)*grid.x+int(cell.x)
@@ -126,7 +139,7 @@ func _select(key:StringName,which:int,face:int):
 		_pose_style=style
 		animation=_stance_ids[key][4*style+face] if style>=0 else StringName(String(key)+FACES[face])
 		_track=_marks[animation]
-		var sheet=TINGMING if style>=0 else _base_atlas
+		var sheet=sprite_frames.get_frame_texture(animation,0).atlas
 		if atlas!=sheet:
 			atlas=sheet
 			grid=Vector2i(atlas.get_size())/(pivot.x*2)
@@ -221,6 +234,14 @@ func hero_pose(c):
 	var t:float=c.elapsed
 	var i=floori(t*12.+.000012)
 	var face=c.gait.face
+	if c.riding():
+		face=c._dir_index(c.facing)
+		if c.ride_height<1.:_select(&"mount",floori(c.ride_height*8.),face)
+		else:_select(&"glide" if c.walking else &"float",floori(c.cycle*11.)%8,face)
+		return
+	if c.soaring():
+		_select(&"soar",c.gait.column(8),face)
+		return
 	if c.sit:
 		_select(&"sit",floori(c.cycle*10.)%8,face)
 		return

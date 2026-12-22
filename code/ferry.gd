@@ -703,6 +703,12 @@ func _input(event):
 			rig.focus_bias=0.
 		return
 	if tea>0.:return
+	if key==KEY_SPACE:
+		if ink.progress.three_swords and land.map!="room":
+			cast.toggle_ride()
+		else:
+			ink.notice("屋内不宜御剑" if land.map=="room" else "先到残碑亭参悟三剑",1.33)
+		return
 	if key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
 		ink.equip(ink.blade_index()+(-1 if key==KEY_BRACKETLEFT else 1))
 		return

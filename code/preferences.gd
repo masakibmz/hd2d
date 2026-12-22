@@ -21,7 +21,7 @@ const names={
 	"dash":"疾跑／闪避","art":"退亦有方","taiji":"太极卸劲","taiji_alt":"太极 · 副键",
 	"interact":"交互／处决","bag":"行囊／剑谱","task":"任务详情","photo":"取景","snapshot":"留影",
 	"time":"换时辰","rain":"切晴雨","mute":"静音","fullscreen":"切全屏",
-	"flight":"御剑／追斩","ultimate":"开阵／终斩"
+	"flight":"踏浪／追斩","ultimate":"开阵／终斩"
 }
 const DISPLAY={
 	-MOUSE_BUTTON_LEFT:"左键",-MOUSE_BUTTON_RIGHT:"右键",-MOUSE_BUTTON_MIDDLE:"中键",
