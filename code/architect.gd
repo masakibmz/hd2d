@@ -600,6 +600,7 @@ func teahouse():
 	post(q,.587)
 	L.disc(q.x,q.z,.097)
 	L.mark("tea_banner",q.x,q.z,1.271,3.57)
+	L.marks.tea_banner.pin=q+V(.403,2.92,.016)
 	table(V(.748,0,-1.198),1.09,.734,.641)
 	stool(V(1.48,0,-1.103),.422)
 	tea_set(V(.81,.648,-1.027))
@@ -672,7 +673,7 @@ func well(p):
 	roof(V(0,1.931,0),1.88,1.36,.466,"tiley",.138,.938,"cedar",false)
 	pop()
 	L.disc(p.x,p.z,.792)
-	L.mark("stone_well",p.x,p.z,1.684,2.451)
+	L.mark("stone_well",p.x,p.z,1.684,2.18)
 	L.dynamic["well"]=p+Y*.553
 
 func monastery():
@@ -767,6 +768,7 @@ func gateway():
 	roof(Y*5.05,5.056,3.146,1.047,"tileg",.459,.661,"red")
 	pop()
 	L.mark("archway",3.34,-15.847,1.245,1.474)
+	L.marks.archway.pin=p+V(-.89,2.68,1.027)
 	L.mark("pass",5.03,-18.913,1.726,1.557)
 func bridge():
 	var a=Land.BRIDGE_L
@@ -841,6 +843,7 @@ func waterwheel():
 			cone(peg,peg+Z*i*.028,.032,.022,"flat","b39467",8)
 	beam(p+V(1.444,.475,.782),p+V(1.444,-1.92,.782),.182,"cedar")
 	L.mark("waterwheel",12.944,-5.138,1.843,1.02)
+	L.marks.waterwheel.pin=p+V(1.15,.86,.45)
 	var rotor=preload("res://code/brush.gd").new(library)
 	for side in [-1,1]:
 		var depth=.516*side

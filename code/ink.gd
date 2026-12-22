@@ -177,37 +177,44 @@ func _hud(k):
 		for j in rows.size():
 			_tracked(rows[j],51.,a+37.+j*35.,22,_alpha(IVORY,t),.73,SONG)
 
+const PROMPT_CAP=25.
+const PROMPT_GAP=55.
+
 func prompt_rect()->Rect2:
 	var label=hint(prompt_id)
 	if label=="":return Rect2()
-	var anchor:Vector2=state.get("anchor",Vector2(960.,353.))
-	var player:Vector2=state.get("player_at",anchor)
-	var width=_length(label,SONG,21,1.2)+85.+_cap_width(prefs.label("interact"),29.)
-	# Place the cap on the open side of the target. Door markers already
-	# project from the traveller, so lift those slightly above the crown.
-	var right=anchor.x>=player.x
-	if anchor.x+width+75.>1900.:right=false
-	if anchor.x-width-75.<20.:right=true
-	var gap=48.+(1.-_pop(prompt_age/.238))*10.
-	var x=anchor.x+gap if right else anchor.x-gap-width+19.
-	var y=anchor.y+13.+sin(clock*2.91)*.82
-	if prompt_id in ["return","pass","exit"]:y-=35.
-	if player.x>x-39. and player.x<x+width+39.:y=minf(y,player.y-46.)
-	return Rect2(round(clampf(x,22.,1898.-width)),round(clampf(y-17.,29.,742.)),width,34.)
+	var pin:Vector2=state.anchor
+	var player:Vector2=state.get("player_at",pin)
+	var width=ceilf(_length(label,SONG,19,.8)+25.+_cap_width(prefs.label("interact"),PROMPT_CAP))
+	var right=pin.x>=player.x
+	if pin.x+width+PROMPT_GAP>1894.:right=false
+	if pin.x-width-PROMPT_GAP<26.:right=true
+	var x=pin.x+PROMPT_GAP if right else pin.x-PROMPT_GAP-width
+	var y=pin.y+43. if pin.y<87. else pin.y-43.
+	if x-48.<player.x and player.x<x+width+48. and absf(y-player.y)<85.:
+		y=player.y-96.
+	return Rect2(roundf(clampf(x,26.,1894.-width)),roundf(clampf(y-16.,24.,746.)),width,32.)
 
 func _prompt(rect,label,k,live):
 	if k<=.002:return
+	var pin:Vector2=state.anchor if live else prompt_last.anchor
 	var mid=rect.get_center()
-	var f=hover_heat if live else 0.
-	var x=rect.position.x
-	var cap=_cap_width(prefs.label("interact"),29.)
-	var bar=Rect2(x+cap+6.,rect.position.y+.5,rect.size.x-6.-cap,33.)
-	_mist(mid.x-12.,mid.y+2.,rect.size.x*1.56,63.,_alpha(SOOT,.32*k))
-	_feather(RICE[1],bar.grow_individual(6.,2.,3.,2.),_alpha(Color("fffdf4"),(.89+.105*f)*k),
-		[Vector2(0,.23),Vector2(.12,1.),Vector2(.52,.96),Vector2(.76,.64),Vector2(1.,0.)])
-	_wash_strip(DRY,bar.grow_individual(4.,2.,5.,3.),_alpha(IVORY,.134*k))
-	_keycap(prefs.label("interact"),x+cap*.5,mid.y,k,f>.55,29.)
-	_tracked(label,x+cap+17.,mid.y-1.,21,_alpha(SOOT,k),1.2,SONG,false,0.)
+	var side=1. if mid.x>pin.x else -1.
+	var edge=Vector2(mid.x-side*rect.size.x*.5,mid.y)
+	var elbow=Vector2(edge.x-side*15.,edge.y)
+	var heat=hover_heat if live else 0.
+	var gold=HONEY.lerp(IVORY,heat)
+	var line=PackedVector2Array([pin,elbow,edge])
+	draw_polyline(line,_alpha(SOOT,.82*k),3.8,true)
+	draw_polyline(line,_alpha(gold,k),1.6,true)
+	draw_circle(pin,7.,_alpha(SOOT,.85*k))
+	draw_arc(pin,5.5,0.,TAU,32,_alpha(gold,k),1.5,true)
+	draw_circle(pin,3.1+heat,_alpha(Color("f46539"),k))
+	_cut(rect.grow(1.),4.,_alpha(gold,.76*k))
+	_cut(rect,4.,_alpha(Color("182322"),.93*k))
+	var cap=_cap_width(prefs.label("interact"),PROMPT_CAP)
+	_keycap(prefs.label("interact"),rect.position.x+5.+cap*.5,mid.y,k,heat>.55,PROMPT_CAP)
+	_tracked(label,rect.position.x+cap+13.,mid.y-1.,19,_alpha(IVORY,k),.8,SONG,false,0.)
 
 # A small, asymmetric bamboo silhouette at the trailing end of the wash.
 # Pressure tapers toward the narrow tips. Leave the centre clear for type.

@@ -810,9 +810,7 @@ func _update_ui(dt):
 	var anchor=Vector2.ZERO
 	if near!="":
 		var m=land.marks[near]
-		var q=land.spot(m.p.x,m.p.y,m.up)
-		if near in ["pass","return","exit"]:q=cast.hero.position+Vector3.UP*1.186
-		anchor=rig.cam.unproject_position(q)
+		anchor=rig.cam.unproject_position(m.get("pin",land.spot(m.p.x,m.p.y,m.up)))
 	if near=="storyteller" and not narrator and playing and not transition and not rig.photo and not ink.blocked:
 		ink.interact("storyteller")
 		narrator=true

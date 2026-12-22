@@ -168,6 +168,11 @@ func mountain_step()->int:
 func opponent(map_id:String)->String:
 	return "wenyan" if map_id=="cliff" else "swordsman"
 
+const INSPECT_NAMES={
+	"stone_well":"石井","waterwheel":"水车","tea_banner":"茶幡","laundry":"晒布",
+	"archway":"牌楼","kettle":"茶壶","sandals":"草鞋","dummy":"木桩","stele":"古碑"
+}
+
 func hint(key:String)->String:
 	if book.mountain.gates.has(key):return book.mountain.gates[key]
 	if key=="swordsman":return book.dialogues[opponent(state.map)].name
@@ -182,7 +187,7 @@ func hint(key:String)->String:
 		"storyteller":return book.ui.prompt_talk
 		"stone_well":
 			if progress.get("coin",false):return book.ui.prompt_toss_coin
-	if book.inspects.has(key):return book.ui.prompt_inspect
+	if book.inspects.has(key):return book.ui.prompt_inspect+INSPECT_NAMES.get(key,"")
 	if book.dialogues.has(key):return book.dialogues[key].name
 	return ""
 
@@ -702,7 +707,7 @@ func _reading(dt):
 
 func tick(dt:float,new_state:Dictionary):
 	if prompt_visible() and new_state.get("near","")!=prompt_id:
-		prompt_last={"label":hint(prompt_id),"rect":prompt_rect(),"gain":prompt_fade}
+		prompt_last={"anchor":state.anchor,"label":hint(prompt_id),"rect":prompt_rect(),"gain":prompt_fade}
 		prompt_tail=0.
 	if _has_duel and not new_state.get("duel",false):old_battle=state.duplicate()
 	state=new_state

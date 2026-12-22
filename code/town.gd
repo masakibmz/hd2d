@@ -192,6 +192,7 @@ func quay():
 		for k in [-1,1]:
 			cyl(q+V(.189*k,-.023,.041),.019,.111,"flat","b18552",5)
 	L.mark("laundry",pole.x,9.795,1.371,2.102)
+	L.marks.laundry.pin=pole+V(.28,1.57,0.)
 	L.solid(pole.x,pole.z,2.333,.067)
 	basket(V(-2.731,BANK,9.867),.43,3,.416)
 	jar(V(-4.297,BANK,9.839),.627,2)
