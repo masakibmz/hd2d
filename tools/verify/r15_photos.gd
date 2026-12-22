@@ -1,6 +1,24 @@
 extends "res://tools/verify/sky_study.gd"
 # Native, live lens. Do not set a photo centre or change the distance.
+# Paired native-camera exposures for the first spirit clearing the shoulder.
+# Use the same slot and exact combat times on both sides of a revision.
+func departure():
+	reset_at(FIELD,2)
+	a.swords.pick_rng.seed=150
+	tap(KEY_SPACE)
+	step(58)
+	key(KEY_R,true)
+	var slot=a.swords.order[0]
+	print("LEAD ",slot)
+	step(18)
+	for n in 33:
+		if n>0:step(2)
+		check(a.air.active and a.swords.order[0]==slot and a.waves.emitted==0,"same spirit")
+		await shot("draw%02d"%n,true)
+	key(KEY_R,false)
+
 func wings():
+	if OS.has_environment("HD_DEPARTURE"):return
 	if OS.has_environment("HD_GESTURES"):return
 	for k in 3:
 		reset_at(FIELD,k)
@@ -73,6 +91,9 @@ func condensation():
 			await shot("home",true)
 
 func strokes():
+	if OS.has_environment("HD_DEPARTURE"):
+		await departure()
+		return
 	await condensation()
 	if OS.has_environment("HD_GESTURES"):return
 	for k in 3:

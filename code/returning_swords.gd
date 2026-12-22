@@ -26,6 +26,7 @@ class Blade extends MeshInstance3D:
 	var airborne_cast=false
 	var seat=-1
 	var spread=0.
+	var draw_lift=0.
 	var chase_from=Vector3.ZERO
 	var chasing=false
 	var angle=0.
@@ -153,6 +154,7 @@ func dock_all():
 		b.draw_time=0.
 		b.seat=-1
 		b.spread=0.
+		b.draw_lift=0.
 		b.chasing=false
 		b.face=-1
 		b.pivot_time=1.
@@ -401,6 +403,55 @@ const SKY_ORBIT=[
 	[[-31,-17,-77,7,-59,-18,-40,true],[44,-28,-105,58,-48,56,-19,false],[-13,-62,-106,14,-60,5,-81,false]]
 ]
 
+# First draw in a single-blade hold. Slide along the selected socket
+# before the chime. Then the point leads over the crown, the guard
+# follows, and the edge settles back into its original waiting angle.
+const DRAW_ARC=.212
+func _draw_over(face:int,root:Vector2,rake:float,lift:float,t:float)->Vector3:
+	var row=SKY_ORBIT[face][0]
+	var axis=Vector2.UP.rotated(rake)
+	var shoulder=root+axis*(17.*lift*lift)
+	var end=Vector2(row[0],row[1])
+	var apex=Vector2(2,-71)
+	var tangent=Vector2(16,1)
+	var reach=Vector2(41,-43)
+	var sweep=Vector2(36,-18)
+	var side=1.
+	var aim=77.
+	var bank=121.
+	if face==3:
+		side=-1.
+		apex.x=-apex.x
+		tangent.x=-tangent.x
+		reach.x=-reach.x
+		sweep.x=-sweep.x
+	elif face==0:
+		apex=Vector2(12,-73)
+		tangent=Vector2(13,2)
+		reach=Vector2(43,-50)
+		sweep=Vector2(36,-27)
+		bank=173.
+		aim=208.
+	elif face==2:
+		# Leave the projected point of the mount clear on the rear view.
+		side=-1.
+		apex=Vector2(-17,-63)
+		tangent=Vector2(-13,3)
+		reach=Vector2(-44,-39)
+		sweep=Vector2(-36,-26)
+		bank=78.
+		aim=33.
+	var center:Vector2
+	if t<.4:
+		center=shoulder.bezier_interpolate(shoulder+axis*6.,apex-tangent,apex,t/.4)
+	elif t<.83:
+		center=apex.bezier_interpolate(apex+tangent*1.075,reach,sweep,(t-.4)/.43)
+	else:
+		center=sweep.bezier_interpolate(sweep+(sweep-reach)*.395,end,end,(t-.83)/.17)
+	var roll=lerpf(rad_to_deg(rake),bank*side,smoothstep(0.,.63,t))
+	roll=lerpf(roll,aim*side,smoothstep(.63,1.,t))
+	return Vector3(center.x,center.y,-deg_to_rad(roll))
+
 func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	var face:int=actor.hero.look
 	var row=ORBIT[face][i]
@@ -415,9 +466,18 @@ func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 		origin+=Vector2(actor.hero.hip.x*(-1. if actor.hero.flip_h else 1.)*.68,clampf(actor.hero.hip.y+19.,-3.,3.))
 	var holding=actor.state=="charge" or (actor.state=="prime" and not actor.flight.hover)
 	var aerial=actor.air.mode in ["summon","edict"]
+	var solo=aerial and actor.charge_limit==1 and i==order[0] and not b.flight
+	if solo:
+		b.draw_lift=clampf((actor.elapsed-.203)/(actor.EDGES[0]-.203),0.,1.) if holding else 1.
+	elif b.flight or holding:b.draw_lift=0.
+	elif b.spread<=0.:b.draw_lift=move_toward(b.draw_lift,0.,dt/.12)
 	if aerial and lit and not b.flight:
 		b.seat=order.find(i)
-		b.spread=move_toward(b.spread,1.,dt/(.145 if holding else .09))
+		if solo:
+			# Early release drives the moving blade directly into its launch.
+			if holding:b.spread=clampf((actor.elapsed-actor.EDGES[0])/DRAW_ARC,0.,1.)
+			else:b.spread=move_toward(b.spread,1.,dt/.135)
+		else:b.spread=move_toward(b.spread,1.,dt/(.145 if holding else .09))
 	elif b.flight or (holding and not aerial):
 		b.seat=-1
 		b.spread=0.
@@ -444,10 +504,19 @@ func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	var u=clampf((part-.04)/.95,0.,1.)
 	var heading=-lerpf(start_angle,deg_to_rad(row[2]),u*u*u*(10.+u*(-15.+6.*u)))-deg_to_rad(6.*SIDE[i])*sin(PI*travel)
 	var front=face==2 or (face==3 and i!=1) or (face==1 and i!=2)
-	if travel>=(.76 if row[1]>0 and face!=0 else .62):front=row[7]
+	var layer=.39 if front else -.12
+	if b.draw_lift>0.:
+		var path=_draw_over(face,origin,start_angle,b.draw_lift,b.spread)
+		p=Vector2(path.x,path.y)+Vector2(0.,sin(phase)*[.46,.82,.72][i]*(1.+travel*.68))
+		heading=path.z
+		# Change depth only while clear of the head. The near quillon
+		# should never jump from behind the hair to in front of the face.
+		layer=lerpf(layer,-.13,smoothstep(.13,.38,b.spread))
+		layer=lerpf(layer,.39,smoothstep(.48,.74,b.spread))
+	elif travel>=(.76 if row[1]>0 and face!=0 else .62):layer=.39 if row[7] else -.12
 	var size=lerpf(LONG[i],37.5 if face==2 and i==0 else 39.5,travel)*actor.hero.pixel_size
 	if b.seat>=0:size=lerpf(LONG[i],[34.,36.,32.][b.seat],travel)*actor.hero.pixel_size
-	var offset=(X*p.x-UP*p.y)*actor.hero.pixel_size+VIEW*(.39 if front else -.12)
+	var offset=(X*p.x-UP*p.y)*actor.hero.pixel_size+VIEW*layer
 	if b.face>=0 and b.face!=face:
 		b.turn_offset=b.offset-offset
 		b.turn_angle=angle_difference(heading,b.angle)
@@ -580,8 +649,12 @@ func _rest(actor,b:Blade,i:int,dt:float):
 	_place(b,b.rest,b.angle,b.length0,b.dim,born,i)
 	var moving=b.travel>0. and b.travel<1.
 	if moving and b.settling_time>=.156:
-		if dt>0.:_trace(b,b.rest,.166)
-		_wake(actor,b,0.,.43*sin(PI*b.travel),i)
+		if b.draw_lift>0.:
+			if dt>0.:_trace(b,b.rest+line*b.length0*.31,.082)
+			_wake(actor,b,0.,.34*sin(PI*b.travel),i)
+		else:
+			if dt>0.:_trace(b,b.rest,.166)
+			_wake(actor,b,0.,.43*sin(PI*b.travel),i)
 	elif b.settling_time<.156 and not b.path.is_empty():
 		var part=b.settling_time/.156
 		if dt>0.:_trace(b,b.rest+line*POINT*b.length0,.18)

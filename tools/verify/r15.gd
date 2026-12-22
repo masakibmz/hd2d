@@ -209,6 +209,35 @@ func suspension():
 	check(a.waves.recalled==1,"buffered break starts after return")
 	a.sound.disconnect(record)
 
+func check_departure():
+	for d in [Vector2.RIGHT,Vector2.LEFT,Vector2.DOWN,Vector2.UP]:
+		fresh(Vector2(-6.36,-.35))
+		a.turn_toward(a.pos+d)
+		tap(KEY_SPACE)
+		sim(.4)
+		for slot in 3:
+			# Exercise every socket's individual resting angle.
+			key(KEY_R,true)
+			a.swords.order.erase(slot)
+			a.swords.order.push_front(slot)
+			var b=a.swords.blades[slot]
+			var start=b.offset
+			var high=0.
+			var prior=b.angle
+			for tick in 39:
+				a.tick(1./60.,true)
+				var delta=b.offset/a.hero.pixel_size
+				high=maxf(high,delta.dot(a.UP))
+				check(absf(angle_difference(prior,b.angle))<.99,"guard turns without a flip")
+				prior=b.angle
+				if tick==20:
+					check((b.offset-start).dot(a.UP)>.16 and b.travel==0. and not b.was_lit,"slide while sheathed")
+				if a.elapsed>.395 and absf(delta.x)<11.:
+					check(delta.dot(a.UP)>51. or b.offset.dot(a.VIEW)<.1,"blade clears face")
+			check(high>60. and b.travel==1. and b.was_lit,"draw above shoulder, then settle")
+			key(KEY_R,false)
+			sim(1.62)
+
 func spar():
 	fresh()
 	a.start_duel()
@@ -261,6 +290,7 @@ func run():
 		chain()
 		print("R15 RATE ",rate," checks=",checks," failures=",failed)
 	hz=60
+	check_departure()
 	reserves()
 	spar()
 	print("R15 CHECKS ",checks," failures=",failed)
