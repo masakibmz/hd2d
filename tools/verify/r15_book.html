@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>凌风 · 槐渡问剑动作图录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10191b;color:#ece4cf;font:15px/1.65 "Microsoft YaHei",sans-serif}
+main{max-width:1260px;margin:auto;padding:24px 34px 55px}header,nav,.bar,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:18px;border-bottom:1px solid #7e8f814d}
+h1,h2{font:normal 30px/1.4 STKaiti,KaiTi,serif;letter-spacing:.1em;margin:0}h2{font-size:23px}b{color:#e1c28e;font-weight:500}small,p,footer{color:#acbdb6;font-size:14px}
+button,select{background:#18282a;color:#ece4cf;border:1px solid #475754;padding:8px 14px;border-radius:4px;font:inherit;cursor:pointer}
+button:hover,select:hover,button.on{border-color:#ccb482;background:#2c3836;color:#f8da9b}button:disabled{opacity:.4;cursor:default}nav{margin:18px 0}
+label{display:flex;align-items:center;gap:8px;color:#a9bcb4}#move{min-width:194px}#art{margin-left:auto}
+.stage{position:relative;overflow:hidden;border-block:1px solid #7b8c7a69;background:radial-gradient(ellipse at 51% 50%,#485957,#263c3c 62%,#1e3032)}
+canvas{width:100%;display:block;cursor:pointer;touch-action:manipulation}#caption{position:absolute;top:16px;left:20px;pointer-events:none;text-shadow:0 2px 6px #1b2625}
+#phase{position:absolute;bottom:12px;right:18px;color:#ebdfba;font-size:14px}input{accent-color:#cdb079}#line{flex:1;min-width:130px;cursor:pointer}
+.bar{padding:15px 0;gap:8px}#stamp{font-variant-numeric:tabular-nums;min-width:129px}
+footer{border-top:1px solid #7b8c7a69;padding:10px 0;justify-content:space-between}#tip{margin:2px 0 14px;color:#c2cec6}
+#photo{display:block;width:100%;border:1px solid #52615b}#stills{margin-top:32px;padding-top:20px;border-top:1px solid #7b8c7a69}
+#stills nav{margin:0 0 12px}#shots{margin-left:auto}a{color:#e1c28e;text-decoration:none}
+@media(max-width:700px){main{padding:12px}h1{font-size:24px}button,select{padding:6px 9px}#art,#shots{margin-left:0}#caption{top:3px;left:6px}#caption h2{font-size:16px}#phase{font-size:11px;bottom:0}#stamp{min-width:0}nav{gap:7px}#line{order:9;flex-basis:100%}}</style>
+<main>
+<header><h1>槐渡问剑　<b>凌风</b></h1><small>R15　/　听潮坪动作图录　　<a href="#stills">看实机留影 ↓</a></small></header>
+<nav>
+<label>招式<select id="move"></select></label>
+<label>佩剑<select id="school"><option>青萍</option><option>玄岳</option><option>残红</option></select></label>
+<label>朝向<select id="dir"></select></label>
+<button id="art">对照 R14</button><button id="trail" class="on">剑路</button>
+</nav>
+<div class="stage">
+<canvas width="1480" height="568" id="scene" aria-label="动作播放区"></canvas>
+<div id="caption"><h2 id="title"></h2><small id="total"></small></div><div id="phase"></div>
+</div>
+<div class="bar"><button id="play">暂停</button><button id="prev">上帧</button><button id="next">下帧</button>
+<button id="cel">下一张原画</button><input type="range" min="0" value="0" id="line" aria-label="进度">
+<span id="stamp"></span><select id="rate" aria-label="速度"><option value="1">原速</option><option value=".5">半速</option><option value=".25">四分之一速</option><option value=".1">十分之一速</option></select></div>
+<p id="tip"></p>
+<footer><span>空格播放或暂停　← → 逐帧　↑ ↓ 切换招式</span><span id="status"></span></footer>
+<small>按 60 Hz 战斗采样播放。独立画帧按实际出现的角色原画去重，包含起落及所选衔接，命中停顿计入时长。上图采用正投影，剑路为位置记录，省略了场景、镜头与材质光效。R14 对照只替换当时的人物选帧。</small>
+<section id="stills"><nav><h2>听潮坪 · 实机留影</h2><small>默认画质　1920 × 810</small><select id="shots" aria-label="实机截图"></select><button id="left">上一张</button><button id="right">下一张</button></nav>
+<a id="full" target="_blank"><img id="photo" alt="正常战斗镜头"></a><p>点击留影可查看原尺寸。图录与“图”目录放在一起即可离线浏览。</p></section>
+</main>
+<script>
+const data=/*BOOK*/null;
+const $=id=>document.getElementById(id),cv=$('scene'),ctx=cv.getContext('2d');
+const actions={
+ chain:['破阵接第二段','平 A 后再点一次。看接柄、提腕、第二段回斩。','link'],
+ cut:['飞剑破阵','点按平 A。剑先于人出手，玄岳下压，残红回掠再切一刀。','hit'],
+ mount:['起飞与收剑','空格起剑，再按空格。背后三把灵剑不离位。','ride'],
+ glide:['加速与停剑','观察衣摆受风、两脚接触剑面和停步时的余势。','glide'],
+ pivot:['转向与折返','两次反向输入。剑尖沿镜头投影转向，斜行两脚有前后深度。','bearingNE'],
+ one:['悬剑凝气 · 一刃','无盾长按平 A。脚下实剑先绕到身前，三把灵剑留在背上。','draw'],
+ two:['悬剑凝气 · 二刃','有盾，第二刃亮后松手。实剑先走，随后一把灵剑。','wave'],
+ three:['悬剑凝气 · 三刃','有盾满蓄。三次指诀依次送剑，最后一刃稍迟。','wave'],
+ evade:['踏剑移形','闪避。人离剑，剑走外弧，回到双足下。','slip'],
+ guard:['回剑护身','按住格挡再松开。这里演示未受击时的起落。','ward'],
+ rush:['御剑 2 · 踏浪','实剑随人掠阵，背剑沿不同的弧线追斩。','rush'],
+ array:['御剑 3 · 开阵','错峰出剑，三次落点分摊同一次开阵的伤害与削韧。','array'],
+ pass:['地面 2 · 踏浪','突进结束后仍有迟剑。可切换 R14 对照起手与收步。','relay'],
+ gather:['地面 3 · 开阵','地面结印、起阵、踏剑，随后进入剑心通明。','array'],
+ chase:['阵中 2 · 连追','按住 2 连续追击，松开停止续追。','rush'],
+ fall:['阵中 3 · 开天','再次按 3。观察提剑、下劈、命中顿帧和落地。','rain']
+};
+const dirs=['东','东南','南','西南','西','西北','北','东北'];
+const old={cel_vault:['vault',14],cel_seal:['seal',9.2],cel_dive:['dive',15],cel_cross:['cross',18],cel_lift:['lift',14],cel_divide:['divide',11]};
+const phases={cut:'破阵',summon:'引剑',edict:'送剑',slip:'移形',ward:'护身',rush:'踏浪',array:'开阵',pass:'踏浪',gather:'开阵',swing:'第二段',fall:'开天',idle:'收势',dive:'俯冲',cross:'横掠',lift:'上挑'};
+const art={};
+let take=[],index=0,playing=true,compare=false,trails=true,scale=3,ox=0,oy=0,origin=0,clock=0,previous=0;
+const move=()=>$('move').value,school=()=>$('school').selectedIndex;
+function cel(row){
+ let key=data.clips[row[0]],f=row[1],face=row[2];
+ if(compare&&old[key]){
+  const [clip,hz]=old[key];key=clip;f=Math.min(data.meta[clip][2]-1,Math.floor(row[12]*hz/1000));
+ }
+ const [name,start,n]=data.meta[key];
+ const style=['currents','legacy'].includes(name)?school():0;
+ return [name,start+((face===3?1:face)+style*3)*n+f,face===3,key,f,n];
+}
+function load(reset=true){
+ const key=move(),all=['pivot','glide','mount'].includes(key);
+ let d=Number($('dir').value)||0;
+ if(!all&&d%2)d=(d+7)%8;
+ $('dir').replaceChildren(...dirs.flatMap((v,i)=>all||!(i%2)?[new Option(v,i)]:[]));$('dir').value=d;
+ const [title,tip,pic]=actions[key];
+ $('title').textContent=title;$('tip').textContent=tip;
+ take=data.takes[key+'_'+school()+'_'+d];
+ $('art').disabled=!['gather','pass','chase','fall'].includes(key);
+ if($('art').disabled)compare=false;
+ $('art').classList.toggle('on',compare);$('art').textContent=compare?'返回 R15':'对照 R14';
+ const counts=new Set(take.map(v=>cel(v).slice(0,3).join('/')));
+ $('total').textContent=(compare?'R14':'R15')+'　'+counts.size+' 张独立画帧　'+(take.length/60).toFixed(2)+' 秒';
+ $('line').max=take.length-1;
+ if(reset){index=0;clock=0}
+ const xs=[],ys=[];
+ for(const r of take){
+   xs.push(r[4]/10-48,r[4]/10+48);ys.push(r[5]/10-72,(r[5]+r[6])/10+15);
+   for(const v of r.slice(7,11))if(v.length){
+    xs.push(v[0]/10-Math.abs(v[2]/20),v[0]/10+Math.abs(v[2]/20));
+    ys.push(v[1]/10-Math.abs(v[3]/20),v[1]/10+Math.abs(v[3]/20));
+   }
+ }
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ scale=Math.min(4.4,1360/(x1-x0+36),508/(y1-y0+18));ox=740-(x0+x1)*scale/2;oy=292-(y0+y1)*scale/2;
+ const photo=['ride','hit','link'].includes(pic)?pic+school():pic;
+ $('shots').value=photo;showPhoto();paint()
+}
+function blade(v,id){
+ if(!v.length)return;
+ ctx.save();ctx.translate(v[0]/10,v[1]/10);ctx.rotate(Math.atan2(v[3],v[2]));
+ const w=Math.hypot(v[2],v[3])/10;
+ ctx.imageSmoothingEnabled=true;
+ if(id===0||id===4){
+  if(id===4)ctx.globalAlpha=v[4]/100*.55;
+  const h=w*(id===4?.105:.266);
+  ctx.drawImage(art.steel,0,school()*48,192,48,-w/2,-h/2,w,h)
+ }else{
+  const img=art.spirits,sw=img.width/8,sh=img.height/9;
+  ctx.drawImage(img,((index>>3)%4+(v[4]>1?4:0))*sw,(school()*3+id-1)*sh,sw,sh,-w*2/3,-w*.25,w*4/3,w*.5)
+ }
+ ctx.restore()
+}
+function paint(){
+ if(!take.length)return;
+ const r=take[index], [name,n,flip,key,num,len]=cel(r);
+ ctx.clearRect(0,0,1480,568);
+ ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
+ const x=r[4]/10,y=r[5]/10,ground=y+r[6]/10;
+ ctx.strokeStyle='#c0d4bd38';ctx.lineWidth=1/scale;ctx.beginPath();ctx.moveTo(-800,ground);ctx.lineTo(800,ground);ctx.stroke();
+ ctx.fillStyle='#09161b78';ctx.beginPath();ctx.ellipse(x,ground+1,16,2.4,0,0,2*Math.PI);ctx.fill();
+ if(trails){
+  for(let b=7;b<11;b++)for(let i=Math.max(1,index-10);i<=index;i++){
+    const a=take[i-1][b],c=take[i][b];if(!a.length||!c.length)continue;
+    ctx.globalAlpha=(1-(index-i)/11)*.48;ctx.strokeStyle=['#b6f5dc','#fdce76','#ff8368'][school()];
+    ctx.lineWidth=1.35;ctx.beginPath();ctx.moveTo(a[0]/10,a[1]/10);ctx.lineTo(c[0]/10,c[1]/10);ctx.stroke()
+  }ctx.globalAlpha=1
+ }
+ for(const v of r[11])blade(v,4);
+ const blades=r.slice(7,11);
+ blades.forEach((v,i)=>{if(!(v[4]&1))blade(v,i)});
+ ctx.save();ctx.translate(x,y);ctx.scale(flip?-1:1,1);ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(art[name],(n%32)*128,(n>>5)*128,128,128,-64,-93,128,128);ctx.restore();
+ blades.forEach((v,i)=>{if(v[4]&1)blade(v,i)});ctx.restore();
+ $('phase').textContent=(phases[data.states[r[3]]]||'行剑')+'　'+(num+1)+' / '+len;
+ $('status').textContent='采样 '+(index+1)+' / '+take.length+'　·　'+key.replace('cel_','');
+ $('line').value=index;$('stamp').textContent=(index/60).toFixed(3)+' / '+(take.length/60).toFixed(2)+' 秒'
+}
+function setPlay(v){playing=v;$('play').textContent=v?'暂停':'播放';clock=0}
+function seek(i){setPlay(false);index=(Number(i)+take.length)%take.length;paint()}
+function tick(now){
+ const dt=Math.min(120,now-previous);previous=now;
+ if(playing){
+  clock+=dt*.06*Number($('rate').value);
+  if(clock>=1){index=(index+Math.floor(clock))%take.length;clock%=1;paint()}
+ }
+ requestAnimationFrame(tick)
+}
+function showPhoto(){const url='图/'+$('shots').value+'.webp';$('photo').src=url;$('full').href=url}
+function rotate(id,k){const el=$(id);el.selectedIndex=(el.selectedIndex+k+el.length)%el.length;el.onchange()}
+async function init(){
+ for(const [key,value] of Object.entries(actions))$('move').add(new Option(value[0],key));
+ for(const [code,label] of data.pics)$('shots').add(new Option(label,code));
+ await Promise.all(Object.entries(data.art).map(async([k,v])=>{const im=new Image();im.src=v;await im.decode();art[k]=im}));
+ for(const id of ['move','dir','school'])$(id).onchange=()=>load(id==='move');
+ $('play').onclick=cv.onclick=()=>setPlay(!playing);
+ $('next').onclick=()=>seek(index+1);$('prev').onclick=()=>seek(index-1);
+ $('cel').onclick=()=>{const current=cel(take[index]).slice(0,3).join();let n=index;
+  do{n=(n+1)%take.length}while(n!==index&&cel(take[n]).slice(0,3).join()===current);seek(n)};
+ $('line').oninput=e=>seek(e.target.value);
+ $('art').onclick=()=>{compare=!compare;load(false)};
+ $('trail').onclick=()=>{trails=!trails;$('trail').classList.toggle('on',trails);paint()};
+ $('shots').onchange=showPhoto;$('left').onclick=()=>rotate('shots',-1);$('right').onclick=()=>rotate('shots',1);
+ window.onkeydown=e=>{
+  if(e.target.tagName==='SELECT'&&e.key!==' ')return;
+  const actions={' ':() =>setPlay(!playing),ArrowLeft:()=>seek(index-1),ArrowRight:()=>seek(index+1),ArrowUp:()=>rotate('move',-1),ArrowDown:()=>rotate('move',1)};
+  if(actions[e.key]){e.preventDefault();actions[e.key]()}
+ };
+ load();requestAnimationFrame(tick)
+}
+init().catch(e=>{$('tip').textContent='图录加载失败　'+e.message;console.error(e)})
+</script></html>
