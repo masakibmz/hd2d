@@ -154,6 +154,16 @@ func run():
 	a=g.cast
 	flight=a.flight
 	check(g.preview=="practice" and g.savefile=="" and g.settings_file=="","isolated")
+	if g.riding_practice:
+		var distance=a.pos.distance_to(g.land.npcs.dummy)
+		check(a.prefs.path=="" and distance<4. and flight.training,"R15 starts within reach")
+		hz=60
+		tap(KEY_SPACE)
+		sim(.41)
+		tap(KEY_R)
+		sim(.85)
+		check(a.air.strikes>0 and a.state=="idle","first cut without walking")
+		a.swords.count=3
 	for rate in [30,60,144]:
 		hz=rate
 		break_chain()

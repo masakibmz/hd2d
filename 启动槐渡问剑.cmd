@@ -54,6 +54,10 @@ if not exist ".godot\imported\rival_wuxia.png-*.ctex" exit /b 1
 if not exist ".godot\imported\sockets.png-*.ctex" exit /b 1
 if not exist ".godot\imported\tingming.png-*.ctex" exit /b 1
 if not exist ".godot\imported\wind.png-*.ctex" exit /b 1
+if not exist ".godot\imported\currents.png-*.ctex" exit /b 1
+if not exist ".godot\imported\boarding.png-*.ctex" exit /b 1
+if not exist ".godot\imported\steel.png-*.ctex" exit /b 1
+if not exist ".godot\imported\air.png-*.ctex" exit /b 1
 if not exist ".godot\imported\lingjian.png-*.ctex" exit /b 1
 if not exist ".godot\imported\armory.png-*.ctex" exit /b 1
 if not exist ".godot\imported\sword_forms.svg-*.ctex" exit /b 1

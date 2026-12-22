@@ -24,7 +24,8 @@ const START=Vector2(.0,.4)
 const SPAWN={"town":START,"ridge":Vector2(0,4.6),"room":Vector2(0,3.18),
 	"trail":Vector2(0,8.),"cliff":Vector2(0,4.1)}
 var preview=""
-var listening="--r13-practice" in OS.get_cmdline_user_args() or "--r14-practice" in OS.get_cmdline_user_args()
+var riding_practice="--r15-practice" in OS.get_cmdline_user_args()
+var listening=riding_practice or "--r13-practice" in OS.get_cmdline_user_args() or "--r14-practice" in OS.get_cmdline_user_args()
 var book:Dictionary
 var mats
 var land
@@ -180,14 +181,20 @@ func _preview():
 				var label=ink.heads.blades[i].name
 				if key==str(i+1) or key==label:ink.progress.sword=label
 	var id="cliff" if preview=="practice" else preview
-	mount(id,Vector2(-2.6,2.35) if preview=="practice" else SPAWN[id])
+	var mark=Vector2(3.94,2.35) if riding_practice else Vector2(-2.6,2.35)
+	mount(id,mark if preview=="practice" else SPAWN[id])
 	ink.explore()
 	ink.banner(id)
 	if preview=="practice":
 		cast.turn_toward(land.npcs.dummy)
 		cast.gait.clear(cast._dir_index(cast.facing))
 		if cast.swords:cast.swords.reset(cast)
-		if cast.flight.training and not listening:
+		if riding_practice:
+			for arg in OS.get_cmdline_user_args():
+				if cast.swords and arg in ["--spirits=0","--spirits=1","--spirits=2","--spirits=3"]:
+					cast.swords.count=int(arg.trim_prefix("--spirits="))
+			ink.notice(prefs.text("空格御剑　点按 {attack_alt} 破阵，再点接第二剑　[ / ] 换剑"),5.)
+		elif cast.flight.training and not listening:
 			ink.notice(prefs.text("{flight} 突进　{ultimate} 开阵　按住 {flight} 追斩，松手留势　再按 {ultimate} 收剑"),5.)
 		else:ink.notice(prefs.text("[ / ] 换剑　　按 {art} 起盾，长按 {attack_alt} 听到第二响松手出三刃。"),5.)
 	_update_ui(0.)
