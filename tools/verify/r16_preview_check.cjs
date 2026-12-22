@@ -8,7 +8,20 @@ const {pathToFileURL}=require('node:url');
  page.on('pageerror',e=>{errors.push(String(e));console.error(e)});
  await page.goto(pathToFileURL(path.resolve('实机照片/R16_教学/教学试看.html')).href);
  await page.waitForFunction(()=>!loading);
+ // Review the composited lens separately from the six untouched lite stills.
+ const folder=path.join(process.env.HDWORK,'proofs');
+ require('node:fs').mkdirSync(folder,{recursive:true});
+ for(const [tabIndex,form,ms] of [[0,'trio',2920],[1,'parry',2000],[1,'reflect',2410],[0,'blade',202],[2,'trio',2930],[3,'array',800]]){
+  await page.evaluate(([sectionIndex,form,ms])=>{
+   section(sectionIndex);choose(list[sectionIndex].indexOf(form));
+   if(form==='blade')ghost=false;
+   run=false;jumpTo(ms);
+  },[tabIndex,form,ms]);
+  const uri=await page.locator('canvas').evaluate(canvas=>canvas.toDataURL());
+  require('node:fs').writeFileSync(path.join(folder,tabIndex+'-'+form+'.png'),Buffer.from(uri.split(',')[1],'base64'));
+ }
  const counts=await page.evaluate(()=>{
+  section(0);
   const check=(v,name)=>{if(!v)throw Error(name)};
   const total=D.course.length;
   check(total===12&&D.moves.length===13,'coverage');

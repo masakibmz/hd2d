@@ -166,6 +166,23 @@ func record(form):
 	release_take()
 
 func _maps():
+	if not lite:
+		# Double-resolution clean plates for the close lens. The lite take
+		# remains a separate, unmodified point of reference.
+		view.size=Vector2i(2560,1080)
+		for sky in [false,true]:
+			setup_take("trio" if sky else "blade",sky)
+			step(138)
+			a.hide()
+			for dusk in [0,1]:
+				g.prefs.sky(dusk,false)
+				g.rig.tick(.016,a.pos,true,true,a.enemy_pos)
+				g.air.tick(.016)
+				await frame()
+				await shot("lens-%s-%d"%[g.land.map,dusk])
+			a.show()
+			release_take()
+		return
 	for form in Kit.GROUND+Kit.SKY+["combo","ground","chase","counter"]:
 		record(form)
 		await process_frame

@@ -27,13 +27,18 @@ try {
 $parentId=$parent.Handle.ToInt64()
 if(!$parentId -or $parent.Visible){throw 'No hidden parent.'}
 $opts=@('--wid', "$parentId", '--single-window', '--position','-5200,-4000','--resolution','320x136','--disable-vsync','--audio-driver','Dummy','--fixed-fps','60','--log-file',"`"$env:HDWORK/frame.log`"")
-$opts+=@('--path','.','--disable-render-loop','--quit-after','4000','--script','tools/verify/r16_sample.gd','--','--lite')
-$child=Start-Process -FilePath $engine -ArgumentList $opts -WindowStyle Hidden -PassThru
+$opts+=@('--path','.','--disable-render-loop','--quit-after','4000','--script','tools/verify/r16_sample.gd','--')
+foreach($tier in 'lite','quality'){
+$opts[([array]::IndexOf($opts,'--log-file')+1)]="`"$env:HDWORK/$tier.log`""
+$take=$opts+@("--$tier")
+$child=Start-Process -FilePath $engine -ArgumentList $take -WindowStyle Hidden -PassThru
 while(!$child.WaitForExit(250)){[System.Windows.Forms.Application]::DoEvents()}
 if($child.ExitCode -ne 0){throw 'Capture failed'}
+$log=Get-Content -Encoding UTF8 -LiteralPath "$env:HDWORK/$tier.log"
+$frames=if($tier -eq 'lite'){8}else{4}
+if(($log -match 'ERROR:') -or !($log -match "PHOTOS frames=$frames .*failures=0")){throw "Check $tier.log"}
+}
 }finally{$parent.Dispose()}
-$log=Get-Content -Encoding UTF8 -LiteralPath "$env:HDWORK/frame.log"
-if(($log -match 'ERROR:') -or !($log -match 'PHOTOS frames=8 .*failures=0')){throw 'Check frame.log'}
 if(Test-Path -LiteralPath 'build/r15/node_modules'){
     $env:NODE_PATH=(Resolve-Path 'build/r15/node_modules').Path+';'+$env:NODE_PATH
 }

@@ -31,6 +31,19 @@ dialog{background:#172623;color:var(--paper);border:1px solid var(--rule);paddin
 kbd{background:var(--paper);color:var(--ink);font:16px Georgia,"Microsoft YaHei";padding:1px 9px}
 [hidden]{display:none!important}#note{min-height:24px}#close{color:var(--gold)}
 @media(max-width:930px){main{padding-top:8px}header{gap:6px}nav{order:3;width:100%;justify-content:space-around}nav button{font-size:18px;padding:5px 2px}h1{font-size:25px}.pair{gap:3px}.bar,.row{gap:5px}.small,label,summary{font-size:13px}button,select{padding:4px 6px;font-size:14px}#refs{grid-template-columns:1fr 1fr}#bindings{grid-template-columns:1fr}}
+body{background-color:#101b19;background-size:cover,620px 162px;background-blend-mode:normal,soft-light;min-height:100vh}
+main{padding-top:14px}h1{font-size:34px}h1 img{vertical-align:2px}header{border-color:#e2bd8228}
+nav button{letter-spacing:1.5px;color:#c3c1ad;position:relative}
+nav button[aria-pressed=true]:after{display:none}nav button[aria-pressed=true]{background:var(--brush) center / 100% 88% no-repeat;transform:rotate(-2deg)}
+button{transition:color .16s,background-color .16s}
+#play{background:var(--brush) center/100% 90% no-repeat;color:var(--paper);font:19px brush;padding:8px 19px}
+.row{font-size:15px}#prev,#next{font-size:23px;font-family:Georgia;color:var(--gold);padding:1px 7px}
+#form,#quality{background-color:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0;letter-spacing:1px}
+option{background:#172522}
+#range{appearance:none;background:transparent;height:22px}
+#range::-webkit-slider-runnable-track{background:linear-gradient(to right,#e2bd82 var(--seek),#e2bd8240 var(--seek));height:2px}
+#range::-webkit-slider-thumb{appearance:none;width:11px;height:11px;background:var(--gold);margin-top:-4.5px;transform:rotate(45deg)}
+#range:focus-visible{outline:1px solid var(--gold)}#who{letter-spacing:1px}
 </style>
 <main>
 <header><h1>槐渡问剑<img id="chop" alt=""></h1>
@@ -69,7 +82,7 @@ function grade(im,kind){
  for(let i=0;i<p.length;i+=4){
   if(!p[i+3])continue;
   const y=(p[i]*.26+p[i+1]*.61+p[i+2]*.13);
-  if(kind==='ghost'){p[i]=10+y*.73;p[i+1]=30+y*.83;p[i+2]=32+y*.76}
+  if(kind==='ghost'){p[i]=6+y*.91;p[i+1]=27+y*.97;p[i+2]=29+y*.90}
   else if(kind==='gold'){p[i]=242;p[i+1]=190+y*.2;p[i+2]=106+y*.25}
   else {p[i]=19+y*.84;p[i+1]=25+y*.82;p[i+2]=24+y*.76}
  }
@@ -109,14 +122,103 @@ function hero(x,f,type='',trace=false){
 function txt(x,s,px,py,size,col,font=serif){
  x.save();x.font=size+'px '+font;x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';x.fillText(s,px,py);x.restore()
 }
-function printKey(px,py,key,k=1,tail=''){
- c.save();c.translate(px,py);c.scale(k,k);c.rotate(-.045);
- const w=Math.max(43,20+key.length*13);
- c.fillStyle=red;c.beginPath();c.moveTo(-w/2+2,-21);c.lineTo(w/2,-22);c.lineTo(w/2-1,20);c.lineTo(-w/2,21);c.closePath();c.fill();
- c.save();c.globalAlpha=.18;c.drawImage(art.chop,-w/2,-21,w,42);c.restore();
- c.strokeStyle=paper;c.lineWidth=1.1;c.strokeRect(-w/2+3.7,-17.6,w-7.4,35.2);
- txt(c,key,0,-.5,key.length>3?20:25,paper,key.length===1?'Georgia,serif':serif);
- if(tail){c.shadowColor=ink;c.shadowBlur=5;txt(c,tail,0,37,19,paper,brush)}
+// A round seal drawn in layers. Each brush hair traces the pressure curve;
+// the engraved facets are stable across frames and keyed by the binding.
+const seals=new Map();
+function stamp(key){
+ if(seals.has(key))return seals.get(key);
+ const wide=key.length>1,ratio=wide?Math.max(1.18,key.length*.215+.36):1;
+ const stamp=buffer(784,528),g=stamp.getContext('2d',{willReadFrequently:true});
+ g.scale(4,4);g.translate(98,66);
+ let seed=17291;
+ function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ function path(d,hue){g.fillStyle=hue;g.fill(new Path2D(d))}
+ function sweep(r,start,span,weight,color,count,tilt=0){
+  g.save();g.rotate(tilt);
+  for(let i=0;i<count;i++){
+   const dr=rand()-.5, arc=span*(.8+.22*rand()),a0=start+.14*rand(),dw=rand();
+   g.globalAlpha=.38+.56*rand();g.lineCap='round';g.strokeStyle=color;
+   g.lineWidth=.22+dw*.94;g.beginPath();
+   for(let j=0;j<=58;j++){
+    const u=j/58,angle=a0+arc*u;
+    const p=r+dr*weight*(.18+Math.sin((u*.92+.08)*Math.PI)**.72)+Math.sin(angle*3+.7)*.43+rand()*.32;
+    const x=p*Math.cos(angle),y=p*Math.sin(angle);
+    if(j)g.lineTo(x,y);else g.moveTo(x,y)
+   }
+   g.stroke()
+  }
+  g.restore()
+ }
+ g.save();g.scale(ratio,1);
+ // A broken ink heel at lower left, tapering through the arc.
+ path('M-29 15 Q-48 -8 -14 -31 Q9 -43 27 -19 Q40 -4 25 21 Q12 39 -24 28 L-45 36 L-32 24 L-61 31 Z','#101d1d');
+ sweep(32,-1.98,5.73,10,'#142321',72);
+ sweep(35,.05,4.18,6,'#23322c',34);
+ for(let i=0;i<69;i++){
+  const u=rand(),x=-20-u*40,y=14+u*16;
+  g.strokeStyle=rand()<.27?'#392822':'#14221f';
+  g.lineWidth=.22+rand()*1.04;g.beginPath();g.moveTo(x,y+(rand()-.5)*(19-u*11));
+  g.quadraticCurveTo(-25,13+rand()*18,9,7+rand()*13);g.stroke()
+ }
+ for(let j=0;j<24;j++){
+  const a=rand()*2.3+1.65,r=36+rand()**3*13;
+  g.fillStyle=j%6?'#14221f':red;g.beginPath();
+  g.ellipse(Math.cos(a)*r,Math.sin(a)*r,.44+rand()*1.15,.25+rand()*.82,-.5,0,Math.PI*2);g.fill()
+ }
+ const pigment=g.createLinearGradient(-20,-25,18,29);
+ pigment.addColorStop(0,'#d45232');pigment.addColorStop(.39,'#ac3020');pigment.addColorStop(.81,'#902616');pigment.addColorStop(1,'#591e15');
+ path('M-30 4 Q-31 -21 -12 -27 Q7 -35 21 -21 Q35 -9 28 10 Q20 29 1 30 Q-22 31 -30 4Z',pigment);
+ g.save();g.beginPath();g.arc(0,0,28.6,0,Math.PI*2);g.clip();
+ g.globalAlpha=.33;g.rotate(-.46);g.drawImage(art.rouge,32,3,242,117,-43,-42,86,84);g.restore();
+ sweep(28.2,-1.64,6.5,5.8,'#b7341b',51);
+ sweep(28.9,2.25,3.18,3.8,'#db5736',31);
+ sweep(26.1,-.32,5.65,1.25,'#edb875',10);
+ sweep(25.6,-.02,2.31,1.38,'#f8d694',7);
+ sweep(35,2.21,2.48,2.6,'#c89b5a',9);
+ sweep(36,-.18,1.52,2,'#efd092',5);
+ g.restore();
+ g.save();g.rotate(.045);
+ if(key==='R'){
+  // The stem and sweeping kick are cut separately like seal lettering.
+  path('M-15 -14 Q-7 -19 2 -18 C19 -17 18 -5 3 0 L0 0 C15 -10 8 -18 -8 -12 L-12 -11Z',paper);
+  path('M-10 -14 L-4 -14 C-4 -6 -8 7 -9 16 L-12 18 L-15 13 Q-11 6 -10 -14Z',paper);
+  path('M-10 0 Q-5 -3 2 -2 C-1 0 8 13 21 16 Q14 19 8 15 Q3 13 -4 2 L-10 4Z',paper);
+  path('M-16 -14 Q-7 -20 4 -19 Q-6 -19 -16 -14M-7 6 L-8 15 L-9 16Z',gold)
+ }else if(key==='E'){
+  path('M-15 -13 Q-1 -19 14 -16 L11 -13 L-7 -10 L-8 -2 Q0 -5 9 -4 L7 0 L-8 2 L-10 12 Q2 8 14 11 L17 14 Q4 12 -13 17 L-16 13 L-12 -10Z',paper)
+ }else txt(g,key,0,0,wide?(key.length>3?21:23):34,paper,/^[A-Z0-9]$/.test(key)?'Georgia':brush);
+ g.restore();
+ const m=g.getImageData(0,0,784,528),p=m.data;
+ for(let j=0;j<528;j++)for(let i=0;i<784;i++){
+  const at=(j*784+i)*4;if(!p[at+3])continue;
+  const r=Math.hypot((i-392)/ratio,j-264)/4;
+  const tooth=rand(),drag=Math.sin(.46*j+.16*i+Math.cos(i/45))*7;
+  if(tooth<(r>23?.041:.009))p[at+3]*=.14;
+  else for(let a=0;a<3;a++)p[at+a]+=(tooth-.5)*28+drag
+ }
+ g.putImageData(m,0,0);seals.set(key,stamp);return stamp
+}
+// Compressed on hold. A single lifting stroke breaks the seal on release.
+function printKey(px,py,key,k=1,verb=''){
+ const b=stamp(key),beat=beatAt(),u=ease((t-beat.from)/(D.rate*138));
+ const pressing=verb==='按住',lift=verb==='松开';
+ const at=take.draw+D.edges[id==='trio'?2:0]*1000;
+ const open=lift?ease((t-at)/(D.rate*169)):0;
+ const weight=pressing?.86:lift?.86+open*.25:1;
+ const z=k*weight*(1+.13*(1-u));
+ c.save();c.translate(px,py+5*(pressing||lift?1:0)-open*13);c.scale(z,z);c.rotate(-.067);
+ c.globalAlpha*=.49+.51*u;
+ c.shadowColor='#101d1acf';c.shadowOffsetY=4;c.shadowBlur=6;
+ c.drawImage(b,-98,-66,196,132);c.shadowColor='transparent';
+ if(pressing||lift){
+  c.save();
+  const dir=lift?-1:1;
+  c.translate(0,dir*(41+open*4));c.scale(1,-dir);
+  c.fillStyle=ink;c.fill(new Path2D('M-20 8 L0 -11 L20 8 L3 4 L0 2 L-5 4Z'));
+  c.fillStyle=paper;c.fill(new Path2D('M-18 7 Q-7 -1 0 -8 Q8 -1 17 6 Q8 4 0 -2Z'));
+  c.fillStyle=gold;c.fill(new Path2D('M-10 8 L0 1 L11 8 L0 5Z'));
+  c.restore()
+ }
  c.restore()
 }
 function pulse(f){
@@ -134,11 +236,83 @@ function pulse(f){
   c.restore()
  })
 }
+// Film the pressure of a stroke with displaced dry-brush edges. Only the
+// paper margin moves. The middle of the court stays clear for the two weapons.
+function rim(){
+ const b=buffer(1536,648),x=b.getContext('2d'),p=x.createImageData(b.width,b.height);
+ function noise(i,j){
+  let seed=(Math.imul(i,0x1f123bb5)^Math.imul(j,0x5f356495));
+  seed=Math.imul(seed^(seed>>>16),0x45d9f3b);return ((seed^(seed>>>16))>>>0)/4294967295
+ }
+ function fbm(u,v){
+  let a=0;
+  for(let span=128;span>=2;span/=2){
+   const i=Math.floor(u/span),j=Math.floor(v/span),s=ease(u/span-i),f=ease(v/span-j);
+   const top=noise(i,j)*(1-s)+noise(i+1,j)*s,bot=noise(i,j+1)*(1-s)+noise(i+1,j+1)*s;
+   a+=(top*(1-f)+bot*f-.5)*Math.sqrt(span/120)
+  }
+  return a
+ }
+ for(let j=0;j<b.height;j++)for(let i=0;i<b.width;i++){
+  const u=i/768-1,v=j/324-1,d=Math.hypot(u,v*.82);
+  if(d<.48)continue;
+  const n=fbm(i+j*.46,j*1.71),speck=noise(i,j);
+  const flow=v+.22*u+.17*n;
+  const fade=ease((d-.54)*1.9);
+  const side=Math.abs(flow)*.55+d*.55+n*.14+(speck-.5)*.055;
+  const edge=ease((side-.785)*4.6);
+  const a=(.23+edge*.73)*fade;
+  const at=(j*b.width+i)*4;
+  const fiber=(speck-.5)*14+n*13;
+  p.data[at]=12+fiber;p.data[at+1]=24+fiber;p.data[at+2]=25+fiber;p.data[at+3]=a*255
+ }
+ x.putImageData(p,0,0);return b
+}
+let margin;
+function accents(f){
+ if(tab===3||ghost)return;
+ const [x,y]=f[1].slice(2).map(v=>v/10);
+ const [u,v]=f[2].slice(2).map(v=>v/10);
+ const hit=take.sounds.findLast(([ms,name])=>ms<=t&&t-ms<480&&(name==='hit'||name==='parry'||name==='guard'||name==='execute3'||name.includes('_body')));
+ if(!hit)return;
+ const isBind=hit[1]==='parry',guard=hit[1]==='guard';
+ const n=Math.floor((t-hit[0])*(isBind?34:41)/1000);
+ const [w,h,ax,ay]=isBind?[200,112,100,66]:[136,80,44,44];
+ if(n>=(isBind?29:14))return;
+ c.save();c.translate(guard?x+15:isBind?(x+u)*.5:u,guard?y-25:v-27);
+ c.scale(isBind?.84:.65,isBind?.84:.65);c.drawImage(isBind?art.bind:art.spark,n%8*w,Math.floor(n/8)*h,w,h,-ax,-ay,w,h);c.restore()
+}
+function trail(f){
+ if(!['single','trio','array','pass','evade','counter','ride'].includes(id))return;
+ const aerial=id==='single'||id==='trio';
+ if(aerial&&t<beats.at(-1).to)return;
+ if(!aerial&&['ride','evade'].includes(id)&&Math.abs(t-take.done)>290)return;
+ const col=ghost?'#203433':gold;
+ c.save();c.lineCap='round';c.lineJoin='round';
+ for(let j=aerial?1:0;j<(aerial?4:1);j++){
+  let last=null;
+  for(let i=12;i>=0;i--){
+   const frame=frameAt(take.frames,t-i*11);
+   const b=j?frame[3][j]:frame[1].slice(2);
+   if(!b)continue;
+   const x=b[0]/10,y=b[1]/10-(j?0:30);
+   if(last){
+    const dist=Math.hypot(last.x-x,last.y-y);
+    if(dist>1.4&&dist<64){
+     c.globalAlpha=.52*(1-i/13);c.strokeStyle=col;c.lineWidth=(1-i/14)*(j?1.28:3.3);
+     c.beginPath();c.moveTo(last.x,last.y);c.lineTo(x,y);c.stroke()
+    }
+   }
+   last={x,y}
+  }
+ }
+ c.restore()
+}
 function spirit(f,x,y,scale){
  ac.clearRect(0,0,1280,540);
  ac.save();ac.translate(x,y);ac.scale(scale,scale);hero(ac,f,'mist',true);ac.restore();
- c.save();c.globalAlpha*=.32;c.filter='blur(2px)';c.drawImage(actor,0,0);c.restore();
- c.save();c.globalAlpha*=.78;c.drawImage(actor,0,0);c.restore()
+ c.save();c.globalAlpha*=.26;c.filter='blur(3px)';c.drawImage(actor,0,0);c.restore();
+ c.save();c.globalAlpha*=.81;c.drawImage(actor,0,0);c.restore()
 }
 function signal(f){
  const kind=f[8],enemy=f[2],x=enemy[2]/10,y=enemy[3]/10;
@@ -148,13 +322,14 @@ function signal(f){
   const [u,v,a,b]=f[11].map(n=>n/10);
   const col=[paper,'#cf3724',gold,'#92babb'][kind];
   c.save();c.globalAlpha=clamp(1-(take.slow-t)/300);
-  c.strokeStyle=col;c.lineWidth=2.4;c.beginPath();c.moveTo(u,v);c.lineTo(a,b);c.stroke();
-  c.strokeStyle=paper;c.lineWidth=.65;c.stroke();
-  c.translate(a,b);c.rotate(-.3);c.beginPath();
-  for(let j=0;j<8;j++){
-   const r=[8,1.5,6,1.5][j%4];c.lineTo(r*Math.cos(j*Math.PI/4),r*Math.sin(j*Math.PI/4))
-  }
-  c.fillStyle=col;c.fill();c.restore()
+  const light=c.createRadialGradient(a,b,.2,a,b,19);
+  light.addColorStop(0,col);light.addColorStop(.31,col+'84');light.addColorStop(1,col+'00');
+  c.fillStyle=light;c.fillRect(a-19,b-19,38,38);
+  c.translate(a,b);c.rotate(Math.atan2(v-b,u-a));
+  const len=Math.hypot(v-b,u-a);
+  c.beginPath();c.moveTo(-9,0);c.lineTo(len*.27,-1.7);c.lineTo(len,0);c.lineTo(len*.2,1.5);c.fillStyle=col;c.fill();
+  c.strokeStyle=paper;c.lineWidth=.72;c.beginPath();c.moveTo(-3,0);c.lineTo(len*.95,0);c.stroke();
+  c.rotate(.37);c.fillStyle=paper;c.beginPath();c.moveTo(-.8,0);c.lineTo(0,-4.4);c.lineTo(.8,0);c.lineTo(0,4.4);c.fill();c.restore()
  }
  for(const v of f[7]){
   c.save();c.translate(v[0]/10,v[1]/10);c.scale(v[2]?1:-1,1);
@@ -169,36 +344,43 @@ function readout(){
  const reach=idle[2][2]/10,small=reach<100;
  const x=640-reach*.73,y=316,unit=1.53;
  const follow=following&&isFull()?focus:0;
- const factor=1+ease(follow)*(small?.77:.45);
+ const factor=1+ease(follow)*(small?.92:.53);
+ const impact=ghost||!['blade','shield','parry','finish','pass','array','reflect'].includes(id)?0:clamp(1-(t-take.done)/146)*Number(t>=take.done);
+ const shift=impact*Math.sin((t-take.done)*.047)*4;
  const drift=clamp(p[1][2]/10,-55,reach+10);
  const targetX=x+unit*(reach*.41+drift*.52)-(ghost?70:0),targetY=y-49-clamp(p[6]/10,0,45)*.51+(ghost?9:0);
  const k=run?1-Math.exp(-delta/160):1;
  lensX+=k*(targetX-lensX);lensY+=k*(targetY-lensY);
  c.save();
- c.translate(640,270);c.scale(factor,factor);
+ c.translate(640+shift,270+shift*.35);c.scale(factor,factor);
  c.translate(-640-ease(follow)*clamp(lensX-640,-178,178),-270-ease(follow)*(lensY-270));
- c.drawImage(art[plate],0,0);
- if(wash>.002){c.save();c.globalAlpha=ease(wash);c.drawImage(grays[plate],0,0);c.restore()}
+ c.drawImage(art[plate],0,0,1280,540);
+ if(wash>.002){c.save();c.globalAlpha=ease(wash);c.drawImage(grays[plate],0,0,1280,540);c.restore()}
  c.save();c.translate(x,y);c.scale(unit,unit);
  signal(p);
+ if(!ghost)trail(p);
  hero(c,p,'',true);
- if(!ghost)pulse(p);
+ if(!ghost){pulse(p);accents(p)}
  c.restore();
  if(ghost&&isFull()){
   c.save();c.globalAlpha=(.45+.55*ease(t/200))*ease((end-t)/210);
+  c.save();c.translate(x-154,y+72);c.scale(unit,unit);trail(f);c.restore();
   spirit(f,x-154,y+72,unit);c.restore()
  }
  const pos=c.getTransform().transformPoint(new DOMPoint(x+unit*p[1][2]/10,y+unit*p[1][3]/10));
  c.restore();
+ c.save();c.globalAlpha=.36+.55*ease(wash);c.drawImage(margin,0,0,1280,540);c.restore();
  const hx=pos.x/1.2,hy=pos.y/1.2;
  const curr=beatAt();
  if(hints()&&!ghost&&curr){
-  const ox=clamp(hx-(sky?112:65)*factor,66,1180),oy=clamp(hy-48*factor,57,466);
+  const extra=(keys[curr.key]?.length||1)>2?26:0;
+  const ox=clamp(hx-(sky?128:66)*factor-extra,135,1180),oy=clamp(hy-48*factor,57,466);
   if(curr.key==='swap'){
-   printKey(ox-43,oy,keys.swap,1,'上一把');printKey(ox+34,oy,keys.next,1,'下一把')
+   const cx=ox-33;
+   printKey(cx-42,oy,keys.swap,.86);printKey(cx+36,oy,keys.next,.86)
   }else{
    const hold=curr.verb==='松开'&&t<take.draw+D.edges[id==='trio'?2:0]*1000;
-   printKey(ox,oy,keys[curr.key],1.10,hold?'按住':curr.verb)
+   printKey(ox,oy,keys[curr.key],1.01,hold?'按住':curr.verb)
   }
  }
  if(!ghost&&isFull()&&t>=take.done){
@@ -243,6 +425,7 @@ function draw(){
  c.clearRect(0,0,1280,540);
  if(tab===3)book();else readout();
  $('range').value=1000*(t-start)/(end-start);
+ $('range').style.setProperty('--seek',($('range').value/10)+'%');
  $('time').textContent=((t-start)/1000).toFixed(2)+' / '+((end-start)/1000).toFixed(2);
  $('play').textContent=run?'暂停':'播放';
  $('speed').textContent=waiting?'待出招':rate()===D.rate?'× 0.24':'× 1';
@@ -337,10 +520,10 @@ function status(){
  $('who').textContent=third?'剑谱':D.course.indexOf(id)>6?'闻砚 · 听潮坪':'沈霜 · 试剑坪';
  $('again').textContent=tab===0&&isFull()?'重看 '+keys.review:'重播';
  $('note').textContent=third?'左右键选招，也可把鼠标移到任一行。上下键留给换页。':
-  manualInput?(hints()?'按键印试招，或轻点画面。试看会在操作点等你，出剑键按住蓄力，听鸣后松手。':'提示已隐藏。轻点画面可继续试招，或切回完整提示。'):
+  manualInput?(hints()?'印落按住，印起松手。试看会在操作点等你，也可轻点画面。':'提示已隐藏。轻点画面可继续试招，或切回完整提示。'):
   [isFull()?'按本招用键跳过示范，按 '+keys.review+' 重看。选择「亲手试招」跟着键印练习。':'此档不播残影。可切回完整提示查看示范。',
    '看剑尖，也看肩头。切换「镜头跟进」对比远近两种构图。',
-   id==='trio'?'闻砚　「第二声，放。」　三刃依次亮起，原声两响。':'闻砚　「一声即放。」'][tab];
+   id==='trio'?'印落按住，印起松手。三刃依次亮起，听到第二响放剑。':'印落按住。一声即放。'][tab];
  $('compare').textContent=compare?'返回试看':'原景对照';
  $('audio').textContent=muted?'开启声音':'关闭声音';
  toggle('compare',compare);toggle('camera',following);toggle('try',manualInput);
@@ -461,7 +644,10 @@ async function init(){
   const im=new Image();im.src=uri;await im.decode();art[id]=im
  }));
  for(const k of ['sheet','steel','spirits'])art['mist'+k]=grade(art[k],'ghost');
- for(const k of ['plate-ridge','plate-cliff'])grays[k]=grade(art[k],'gray');
+ for(const k of ['ridge','cliff'])grays['plate-'+k]=art['ink-'+k];
+ margin=rim();
+ document.body.style.backgroundImage='radial-gradient(ellipse at 53% 12%,#24353299,transparent 72%),url('+D.art.silk+')';
+ document.documentElement.style.setProperty('--brush','url('+D.art.rouge+')');
  art.ash=grade(art.sheet,'gray');art.brightspirits=grade(art.spirits,'gold');
  $('chop').src=D.art.chop;
  for(const [code,title] of Object.entries(labels)){

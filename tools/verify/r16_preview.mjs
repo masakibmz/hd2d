@@ -3,7 +3,8 @@ import {createRequire} from 'node:module';
 import {join} from 'node:path';
 import {readFileSync as read,writeFileSync as write,mkdirSync,copyFileSync} from 'node:fs';
 const sharp=createRequire(import.meta.url)('sharp');
-const [work,shots]=process.argv.slice(2);
+import {paint} from './r16_wash.mjs';
+const [work,shots,lens=shots]=process.argv.slice(2);
 const root='实机照片/R16_教学', dir=join(root,'流畅档');
 mkdirSync(dir,{recursive:true});
 const data=JSON.parse(read(join(work,'forms.json')));
@@ -37,21 +38,28 @@ for(const path of new Set(data.cels.map(x=>x[0]))){
 }
 art.sheet=uri(await sharp(sheet,{raw:{width,height,channels:4}}).png().toBuffer());
 const refs={blade:'换剑',parry:'卸势',evade:'闪避',reflect:'回送',trio:'三刃',folio:'剑谱'};
-for(const id of [...Object.keys(refs),'plate-ridge','plate-cliff']){
+for(const id of ['ridge','cliff']){
+ const file=join(lens,'lens-'+id+'-'+(id==='ridge'?1:0)+'.png');
+ const [color,ink]=await paint(file);
+ art['plate-'+id]=uri(color,'image/webp');
+ art['ink-'+id]=uri(ink,'image/webp');
+}
+for(const id of Object.keys(refs)){
  const path=join(shots,id+'.png');
  const m=await sharp(path).metadata();
  if(m.width!==1280||m.height!==540)throw Error('Expected lite plate');
  art[id]=uri(await sharp(path).webp({quality:95,smartSubsample:true}).toBuffer(),'image/webp');
  if(refs[id])copyFileSync(path,join(dir,refs[id]+'.png'));
 }
-for(const [id,path] of Object.entries({chop:'ui/lacquer/chop',steel:'sprites/r15/steel',spirits:'sprites/tingming/lingjian'}))
+for(const [id,path] of Object.entries({chop:'ui/lacquer/chop',rouge:'ui/lacquer/vermillion',silk:'ui/lacquer/silk',
+ spark:'vfx/pixelfx/hit-spark',bind:'vfx/pixelfx/parry',steel:'sprites/r15/steel',spirits:'sprites/tingming/lingjian'}))
  art[id]=uri(read('assets/'+path+'.png'));
 for(const take of Object.values(data.takes))for(const [,id] of take.sounds){
  if(!audio[id])audio[id]=uri(read('assets/audio/'+(id.includes('/')?id:'sfx/'+id+'_01')+'.wav'),'audio/wav');
 }
 const face='MaShanZheng';
 const font=uri(read('assets/fonts/'+face+'-Regular.ttf'),'font/ttf');
-const license=read('assets/fonts/'+face+'-OFL.txt','utf8');
+const license=read('assets/fonts/'+face+'-OFL.txt','utf8')+'\n'+read('assets/vfx/pixelfx/LICENSE.txt','utf8');
 const page=read('tools/verify/r16_preview.html','utf8')
  .replace('BRUSH_URI',()=>font).replace('/*DATA*/null',()=>JSON.stringify({...data,art,audio,license}));
 write(join(root,'教学试看.html'),page);
