@@ -59,10 +59,22 @@ const {pathToFileURL}=require('node:url');
    accept(keys[beats[0].key]);
    check(!ghost&&seen.has(id),'skip '+id);
    accept(keys.review);check(ghost,'review '+id);
-   replay(false);manualInput=true;
+   replay(false);manualInput=false;
+   // All 12 actions must advance in real milliseconds, including during a cue.
+   for(const hz of [8,30,60,144]){
+    for(const camera of [false,true]){
+     following=camera;resetTime();
+     for(let frame=1;t<end&&frame<1000;frame++){
+      advance(1000/hz);cameraStep(1000/hz);
+      check(Math.abs(t-Math.min(end,frame*1000/hz))<.001,form+' clock '+hz)
+     }
+     check(t===end,form+' duration')
+    }
+   }
+   following=true;replay(false);manualInput=true;
    for(const b of beats){
     jumpTo(b.to);
-    update(10);check(waiting&&beatAt()===b&&rate()===.24,'input hold '+form);
+    update(10);check(waiting&&beatAt()===b&&lensDelta===10*D.rate,'camera hold '+form);
     accept(keys[b.key],b.verb==='松开');
     check(!waiting&&resolved.has(b),'continue '+form);
    }
@@ -91,9 +103,13 @@ const {pathToFileURL}=require('node:url');
    choose(list[2].indexOf(form));replay(false);
    const hold=beats.at(-2),lift=beats.at(-1);
    jumpTo(hold.to);accept(keys.attack_alt);
-   update(10);check(beatAt()===lift&&rate()===.24,'keep seal depressed');
+   update(10);check(beatAt()===lift&&Math.abs(t-hold.to-10)<.001,'normal hold speed');
    const ready=take.draw+D.edges[form==='trio'?2:0]*1000;
-   jumpTo(ready-50);accept(keys.attack_alt,true);
+   const duration=form==='trio'?1785:396;
+   check(Math.abs(ready-hold.to-duration)<1,'hold duration '+form);
+   advance(duration-11);check(t<ready&&!waiting,'before final edge');
+   advance(1);check(t===ready&&!waiting,'release edge '+form);
+   jumpTo(ready-150);accept(keys.attack_alt,true);
    check(t===hold.from,'early lift');
    jumpTo(ready+20);accept(keys.attack_alt,true);
    check(t===lift.to&&resolved.has(lift),'release on closed circle')
@@ -112,6 +128,14 @@ const {pathToFileURL}=require('node:url');
  assert(n>=30);
  await page.click('#try');await page.waitForFunction(()=>waiting);
  await page.keyboard.press('Space');assert(await page.evaluate(()=>resolved.size===1));
+ await page.waitForFunction(()=>waiting&&beatAt()?.key==='art');
+ await page.keyboard.press('5');
+ await page.waitForFunction(()=>waiting&&beatAt()?.key==='attack_alt');
+ await page.keyboard.down('r');
+ await page.waitForFunction(()=>t>=releaseAt());
+ assert(await page.evaluate(()=>voices.every(v=>v.playbackRate.value===1)));
+ await page.keyboard.up('r');
+ assert(await page.evaluate(()=>resolved.has(beats.at(-1))&&!waiting));
  await page.click('#compare');assert(await page.evaluate(()=>!hints()));
  await page.click('#compare');await page.click('#camera');assert(await page.evaluate(()=>!following));
  await page.click('summary');

@@ -258,15 +258,15 @@ function printKey(px,py,key,k,beat){
  const hold=!!beat.verb;
  // Keep the same imprint across the buffered attack and the start of charging.
  const first=beat.verb==='松开'?beats.at(-2):beat;
- const age=(t-first.from)/D.rate+(waiting?waitAge:0);
+ const age=t-first.from+(waiting?waitAge:0);
  let amount=0,released=-1;
  if(hold){
   const guard=id==='guard';
-  const until=guard?take.done:take.draw+D.edges[id==='trio'?2:0]*1000;
+  const until=guard?take.done:releaseAt();
   const from=guard?first.to:take.draw;
   const pre=clamp((t-first.from)/(from-first.from));
   amount=.18*ease(pre)+.82*clamp((t-from)/(until-from));
-  if(t>=until)released=(t-until)/D.rate+(waiting?waitAge:0);
+  if(t>=until)released=t-until+(waiting?waitAge:0);
  }
  c.save();c.translate(px,py);c.scale(k,k);
  paintSeal(c,key,hold?'hold':'tap',hold?age:age%1400,amount,released);
@@ -295,7 +295,7 @@ function compareSeals(ms){
 function pulse(f){
  if(!hints()||take.draw<0)return;
  take.order.forEach((slot,n)=>{
-  const dt=(t-take.draw-D.edges[n]*1000)/D.rate;
+  const dt=t-take.draw-D.edges[n]*1000;
   if(dt<0||dt>300||(id==='single'&&n))return;
   const b=f[3][slot+1];if(!b)return;
   c.save();c.globalAlpha*=1-ease(dt/300);
@@ -420,7 +420,7 @@ function readout(){
  const shift=impact*Math.sin((t-take.done)*.047)*4;
  const drift=clamp(p[1][2]/10,-55,reach+10);
  const targetX=x+unit*(reach*.41+drift*.52)-(ghost?70:0),targetY=y-49-clamp(p[6]/10,0,45)*.51+(ghost?9:0);
- const k=run?1-Math.exp(-delta/160):1;
+ const k=run?1-Math.exp(-lensDelta/160):1;
  lensX+=k*(targetX-lensX);lensY+=k*(targetY-lensY);
  c.save();
  c.translate(640+shift,270+shift*.35);c.scale(factor,factor);
@@ -500,11 +500,11 @@ function draw(){
  $('range').style.setProperty('--seek',($('range').value/10)+'%');
  $('time').textContent=((t-start)/1000).toFixed(2)+' / '+((end-start)/1000).toFixed(2);
  $('play').textContent=run?'暂停':'播放';
- $('speed').textContent=waiting?'待出招':rate()===D.rate?'× 0.24':'× 1';
+ $('speed').textContent=waiting?(beatAt()?.verb==='松开'?'待松手':'待出招'):'× 1';
  $('mark').textContent=compare?'原景':''
 }
 // All positions and sound cues share a battle-time cursor. Never run a wall-clock audio timer.
-let ctx,voices=[],sounds={},delta=16,lensX=640,lensY=270;
+let ctx,voices=[],sounds={},lensDelta=16,lensX=640,lensY=270;
 async function enable(){
  if(!ctx){
   ctx=new AudioContext();
@@ -524,19 +524,16 @@ function syncAudio(){
   sounds[name].then(b=>{
    if(!run||muted||k!==take||waiting||ghost||t<ms||t-ms>=b.duration*1000)return;
    const src=ctx.createBufferSource(),gain=ctx.createGain();
-   gain.gain.value=10**(db/20);src.buffer=b;src.playbackRate.value=rate();
+   gain.gain.value=10**(db/20);src.buffer=b;
    src.connect(gain).connect(ctx.destination);src.start(0,(offset+t-ms)/1000);src.wind=offset>0;voices.push(src);
    src.onended=()=>{voices=voices.filter(s=>s!==src)}
   })
  }
  ptr=t;
- for(const s of voices){
-  if(s.wind&&take.draw>0&&t>beats.at(-1).to)s.stop();
-  else if(s.playbackRate.value!==rate())s.playbackRate.value=rate()
- }
+ for(const s of voices)if(s.wind&&take.draw>0&&t>beats.at(-1).to)s.stop()
 }
 function beatAt(){return beats.find(b=>!resolved.has(b)&&t>=b.from&&t<=b.to)}
-function rate(){return ghost||tab===3||!beatAt()?1:D.rate}
+function releaseAt(){return take.draw+D.edges[id==='trio'?2:0]*1000}
 function plan(){
  const map={blade:[[300,'swap'],[767,'attack_alt']],shield:[[300,'art']],finish:[[300,'attack_alt'],[1017,'interact']],
   ride:[[300,'ride'],[1533,'ride']],single:[[300,'ride'],[967,'attack_alt','按住'],[1567,'attack_alt','松开']],
@@ -547,27 +544,38 @@ function plan(){
  const steps=map[id]||[[take.actions[0][0],defend[id],id==='guard'?'按住':'']];
  return steps.map(([to,key,verb=''],i)=>{
   let from=Math.max(i?steps[i-1][0]+28:0,to-250);
-  if(verb==='松开')from=steps[i-1][0]+1;
+  if(verb==='松开')from=steps[i-1][0];
   if(defend[id])from=take.slow;
   return {from,to,key,verb}
  })
 }
+// The preview may wait at a missing input. The time spent holding a key
+// always runs in real milliseconds, independent of camera easing or frame rate.
+function advance(dt){
+ if(waiting)return;
+ const next=manualInput&&!ghost&&beats.find(b=>!resolved.has(b)&&b.to>=t);
+ if(next&&t+dt>=next.to){
+  t=next.to;waiting=true;silence()
+ }else t=Math.min(end,t+dt)
+}
+function cameraStep(dt){
+ const on=!ghost&&beatAt();
+ const engaged=tab!==3&&(ghost||t>=Math.max(0,(beats[0]?.from||0)-450)&&t<take.done);
+ // Move into framing first, then ease the last part of the push and the pan.
+ // Only these two camera channels consume the slower clock.
+ const near=on&&following&&isFull();
+ lensDelta=near?dt*D.rate:dt;
+ if(!engaged)focus=clamp(focus-dt/670);
+ else if(near&&focus>=.76)focus=clamp(focus+lensDelta/400);
+ else focus=clamp(focus+dt/400);
+ const shade=on&&isFull();
+ wash=clamp(wash+(shade?dt/150:-dt/200))
+}
 function update(dt){
  if(!run||loading)return;
- delta=dt;waitAge=waiting?waitAge+dt:0;
- if(!waiting){
-  const cur=beatAt();
-  let dest=t+dt*rate();
-  if(!cur&&!ghost){const next=beats.find(b=>!resolved.has(b)&&b.from>t);if(next)dest=Math.min(dest,next.from)}
-  if(!ghost&&manualInput&&cur&&dest>=cur.to){
-   t=cur.to;waiting=true;silence()
-  }else t=Math.min(end,dest)
- }
- const on=beatAt()&&!ghost;
- const shade=on&&isFull()?1:0;
- wash=clamp(wash+(shade?dt/150:-dt/200));
- const engaged=tab!==3&&(ghost||t>=Math.max(0,(beats[0]?.from||0)-450)&&t<take.done);
- focus=clamp(focus+(engaged?dt/570:-dt/670));
+ waitAge=waiting?waitAge+dt:0;
+ advance(dt);
+ cameraStep(Math.min(dt,250));
  syncAudio();
  if(t>=end&&!waiting){
   if(ghost){ghost=false;seen.add(id);resetTime()}
@@ -586,7 +594,7 @@ $('back').onclick=()=>$('gestureDialog').close();
 $('gestureDialog').onclose=()=>{run=resume;last=performance.now();draw()};
 function frame(now){
  if($('gestureDialog').open)compareSeals(now-demoStart);
- const dt=clamp(now-last,0,65);last=now;update(dt);requestAnimationFrame(frame)
+ const dt=Math.max(0,now-last);last=Math.max(now,last);update(dt);requestAnimationFrame(frame)
 }
 function replay(demo=false){
  ghost=tab!==3&&demo&&isFull();resetTime();run=true;draw()
@@ -623,7 +631,7 @@ function section(i){
  choose(list[i].indexOf(roots[i]))
 }
 function jumpTo(ms){
- t=clamp(ms,start,end);ptr=t-.01;resolved.clear();waiting=false;silence();
+ t=clamp(ms,start,end);ptr=t-.01;resolved.clear();waiting=false;last=performance.now();silence();
  wash=isFull()&&!ghost&&beatAt()?1:0;
  focus=tab!==3&&(ghost||t>=Math.max(0,(beats[0]?.from||0)-280)&&t<take.done)?1:0;
  draw()
@@ -646,7 +654,9 @@ function accept(key,up=false){
  if(!b||!matches(b)||!run)return;
  if(b.verb==='松开'){
   if(!up&&key!=='pointer')return;
-  if(t<take.draw+D.edges[id==='trio'?2:0]*1000){
+  // A keyup can arrive between animation frames, just after the last edge.
+  if(up&&!waiting)advance(Math.max(0,performance.now()-last));
+  if(t<releaseAt()){
    jumpTo(beats.at(-2).from);return
   }
  }else if(up)return;
@@ -682,10 +692,10 @@ scene.onpointerdown=e=>{
  if(tab===3){pickRow(e);return}
  if(!run){togglePlay();return}
  const cur=beatAt();
- if(!ghost&&cur?.verb==='松开'&&e.button===0&&t<take.draw+D.edges[id==='trio'?2:0]*1000)return;
+ if(!ghost&&cur?.verb==='松开'&&e.button===0&&t<releaseAt())return;
  accept(e.button===2?'右键':'pointer')
 };
-scene.onpointerup=e=>{if(manualInput&&beatAt()?.verb==='松开'&&t>=take.draw+D.edges[id==='trio'?2:0]*1000)accept('pointer',true)};
+scene.onpointerup=e=>{if(manualInput&&beatAt()?.verb==='松开'&&t>=releaseAt())accept('pointer',true)};
 let capture='';
 function bindings(){
  $('bindings').replaceChildren();
