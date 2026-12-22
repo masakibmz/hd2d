@@ -677,6 +677,8 @@ func run():
 	g=Game.new()
 	g.qa=true
 	root.add_child(g)
+	# Exercise the original progression without developer overrides.
+	g.prefs.set_value("developer",false)
 	g.savefile=OS.get_environment("HDWORK").path_join("clockwork.json")
 	Input.use_accumulated_input=false
 	for i in 24:await process_frame

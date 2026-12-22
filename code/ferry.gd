@@ -186,7 +186,7 @@ func _preview():
 	if preview=="practice":
 		cast.turn_toward(land.npcs.dummy)
 		cast.gait.clear(cast._dir_index(cast.facing))
-		cast.swords.reset(cast)
+		if cast.swords:cast.swords.reset(cast)
 		if cast.flight.training and not listening:
 			ink.notice(prefs.text("{flight} 突进　{ultimate} 开阵　按住 {flight} 追斩，松手留势　再按 {ultimate} 收剑"),5.)
 		else:ink.notice(prefs.text("[ / ] 换剑　　按 {art} 起盾，长按 {attack_alt} 听到第二响松手出三刃。"),5.)
@@ -221,6 +221,16 @@ func _window_mode(on:bool):
 			win.position=prior_window.position
 		if not qa:_fit_desktop()
 
+# Keep the test override out of story flags, dialogue and save records.
+func _swords_enabled():
+	return prefs.values.dev_swords if prefs.values.developer else ink.progress.three_swords
+
+func _sync_swords(awaken=false):
+	var enabled=_swords_enabled()
+	var district=land.map!="room" if prefs.values.developer else land.map in ["trail","cliff"]
+	if not enabled:cast._land()
+	cast.set_swords(enabled and district,awaken)
+
 func _preference(id):
 	var v=prefs.values
 	if id in ["all","weather"]:
@@ -233,7 +243,9 @@ func _preference(id):
 	rig.closeup=v.closeup
 	rig.shake_enabled=v.shake
 	if not v.shake:rig.shake=0.
-	if cast:cast.assist=v.assist
+	if cast:
+		cast.assist=v.assist
+		if id in ["all","developer","dev_swords"]:_sync_swords()
 	if id=="keys":
 		ink.prompt_last={}
 		ink.prompt_tail=1.
@@ -366,9 +378,9 @@ func mount(id,location):
 	air.tick(.001)
 	if id in ["trail","cliff"]:
 		cast.turn_toward(cast.pos+Vector2.UP)
-		cast.set_swords(ink.progress.three_swords)
 	elif id=="ridge" or id=="room":cast.turn_toward(Vector2(0,-5.))
 	elif absf(cast.pos.x-5.03)<.1:cast.turn_toward(cast.pos+Vector2.DOWN)
+	_sync_swords()
 	get_window().title=book.meta.title+"　"+(book.mountain.chapter if id in ["trail","cliff"] else book.meta.chapter)
 	near=""
 	last_dialogue=""
@@ -572,7 +584,7 @@ func _action(key):
 		"quit":leave()
 		"town","ridge","room","trail","cliff":change_map(key)
 		"learn":
-			cast.set_swords(true,true)
+			_sync_swords(true)
 			music.play("chime3",cast.hero.position,-8.)
 		"equip":
 			var blade=ink.blade_index()
@@ -703,9 +715,11 @@ func _input(event):
 			rig.focus_bias=0.
 		return
 	if tea>0.:return
-	if key==KEY_SPACE:
-		if ink.progress.three_swords and land.map!="room":
+	if key==KEY_SPACE and act=="":
+		if _swords_enabled() and land.map!="room":
 			cast.toggle_ride()
+		elif prefs.values.developer and not prefs.values.dev_swords:
+			ink.notice("请在设置的助战页开启三剑",1.33)
 		else:
 			ink.notice("屋内不宜御剑" if land.map=="room" else "先到残碑亭参悟三剑",1.33)
 		return
@@ -723,7 +737,7 @@ func _input(event):
 		"attack","attack_alt":cast.command("attack",source)
 		"art":cast.command("art")
 		"flight","ultimate":
-			if cast.wenyan and cast.swords:cast.command(act)
+			if cast.can_use_flight():cast.command(act)
 		"dash":
 			if cast.duel or land.arena:cast.command("dash")
 		"parry":cast.command("parry")

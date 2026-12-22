@@ -17,7 +17,9 @@ const CHOICES=[
 	["closeup","镜头距离","标准","近景特写"],
 	["shake","屏幕震动","关","开"],
 	["fps","帧率显示","关","开"],
-	["assist","卸势判定辅助","标准","宽松（助战）"]
+	["assist","卸势判定辅助","标准","宽松（助战）"],
+	["developer","开发者权限","关","开"],
+	["dev_swords","三剑","关","开"]
 ]
 const SEASONS=["日照青瓦水生光","一篙斜照入秋江","烟笼渡口雨敲篷","一轮江月万家灯"]
 const SKY_INK=[Color("7caaa5"),Color("d5723e"),Color("758e9b"),Color("153651")]
@@ -60,7 +62,7 @@ func settings_slider_rect(i):
 	return Rect2(655.,227.+110.*i,380.,34.)
 
 func settings_choice_rect(i,enabled):
-	return Rect2(1592. if enabled else 1385.,190.+88.*i,186.,62.)
+	return Rect2(1592. if enabled else 1385.,184.+62.*i,186.,56.)
 
 func settings_open():
 	settings_blur()
@@ -129,6 +131,7 @@ func _drag_level():
 	_adjust_volume(_setting_drag,100.*(mouse_pos.x-line.position.x)/line.size.x)
 
 func _choose(i,v):
+	if CHOICES[i][0]=="dev_swords" and not prefs.values.developer:return
 	prefs.set_value(CHOICES[i][0],v)
 	action.emit("tick")
 
@@ -206,7 +209,7 @@ func _settings_keyboard(key,shortcut):
 				action.emit("tick")
 		2:
 			if dy:
-				_setting_focus=posmod(_setting_focus+dy,LEVELS.size()+CHOICES.size())
+				_setting_focus=posmod(_setting_focus+dy,LEVELS.size()+CHOICES.size()-int(not prefs.values.developer))
 				action.emit("tick")
 			elif _setting_focus<LEVELS.size():
 				if dx:
@@ -497,6 +500,9 @@ func _sound_page(k):
 	for i in CHOICES.size():
 		var row=CHOICES[i]
 		var y=settings_choice_rect(i,false).get_center().y
+		if row[0]=="dev_swords" and not prefs.values.developer:
+			_txt("三剑　　　随剧情解锁",1212.,y,23,_alpha(PINE,.72*k),SONG,false,0.)
+			continue
 		var focused=not _setting_pointer and _setting_focus==i+LEVELS.size()
 		if focused:_cursor(Vector2(1193.,y),k,4.)
 		_tracked(row[1],1212.,y-1.,24,_alpha(CINNABAR if focused else BROWN,k),1.,SONG,false,0.)
@@ -511,5 +517,7 @@ func _sound_page(k):
 				_cursor(c-Vector2(_length(label,SONG,23,1.)*.5+15.,0.),k,3.8)
 			_tracked(label,c.x,y-1.,23,_alpha(CINNABAR if active or hot_row else PINE,k*(1. if active or hot_row else .70)),1.,SONG,true,0.)
 	var window=284 if prefs.values.assist else 184
-	_txt("卸势判定窗口　%d 毫秒"%window,1212.,637.,20,_alpha(PINE,.8*k),SONG,false,0.)
+	_txt("卸势判定窗口　%d 毫秒"%window,1212.,630.,20,_alpha(PINE,.8*k),SONG,false,0.)
+	if prefs.values.developer:
+		_txt("三剑开关只影响实战与御剑，不改任务进度。",1212.,664.,20,_alpha(PINE,.86*k),SONG,false,0.)
 	_txt("上下    选择　　左右    调整",650.,742.,20,_alpha(PINE,.81*k),SONG,false,0.)

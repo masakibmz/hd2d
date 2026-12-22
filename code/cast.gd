@@ -150,6 +150,7 @@ var intent=Intent.new()
 var waves=Waves.new()
 var flight=Flight.new()
 var swords:Swords
+var swords_requested=false
 var wenyan=false
 var qi=100.
 var qi_wait=0.
@@ -390,14 +391,27 @@ func _bind_outline():
 	contour.material_override.set_shader_parameter("sprites",hero.atlas)
 	if sight and sight.material and sight.body==hero:hero.bind_sword(sight.material)
 
+func can_use_flight():
+	# Both combat grounds have a dummy for out-of-duel targeting.
+	return swords!=null and world.npcs.has("dummy")
+
 func set_swords(on:bool,awaken=false):
-	if on and world.map in ["trail","cliff"]:
-		if not swords:
-			swords=Swords.new()
-			swords.name="ThreeSwords"
-			hero.add_child(swords)
+	swords_requested=on
+	if on==(swords!=null):return
+	# A returning blade still owns its slot. Finish the stroke before
+	# changing the rig, without dropping hostile waves or resetting a duel.
+	if state in ["flight","wave","prime","charge"] or flight.coda:return
+	for w in waves.active:
+		if not w.hostile:return
+	if on:
+		swords=Swords.new()
+		swords.name="ThreeSwords"
+		hero.add_child(swords)
 		swords.reset(self,awaken)
-	elif swords:
+	else:
+		if flight.hover:flight.ground(self)
+		flight.reset()
+		follow_through=-1.
 		swords.free()
 		swords=null
 
@@ -864,7 +878,7 @@ func sword_ui():
 		for i in 3:
 			if not swords.blades[swords.order[i]].flight:docked|=1<<i
 	return {"shield":shield,"shield_time":shield_time,"charge_limit":charge_limit,
-		"docked":docked,"flight":swords!=null and wenyan,
+		"docked":docked,"flight":can_use_flight(),
 		"force":flight.force,"flight_move":flight.move,"heart":flight.heart,
 		"flight_cd":0. if flight.heart>0. else flight.cooldown,
 		"suspended":swords.docked() if swords else -1,
@@ -913,7 +927,7 @@ func command(action:String,source=1):
 		flight.lift_button(self)
 		return
 	if action in ["flight","ultimate"]:
-		if not wenyan or not swords or flight.move=="fall":return
+		if not can_use_flight() or flight.move=="fall":return
 		if action=="flight" and flight.heart<=0. and flight.cooldown>0. and flight.move!="gather":return
 	if action in ["attack_up","guard_up"]:
 		if intent.lift("attack" if action=="attack_up" else "guard",source):
@@ -1348,7 +1362,7 @@ func _tick_hero(dt):
 	if qi_wait<=0. and not holding:qi=minf(100.,qi+dt*(10. if busy else 16.))
 	walking=false
 	if sit:return
-	if wenyan and swords:
+	if can_use_flight():
 		flight.tick(self,dt)
 		if ending() or state=="flight":return
 	if momentum.length_squared()>.001:
@@ -1395,7 +1409,7 @@ func _blade_sound(style,kind,ordinal,at,gain=-6.):
 	sound.emit("pofeng/%d_%s%d"%[style,kind,ordinal],at,gain)
 
 func _splinter(axis,index,wave=false,blade=null):
-	if wenyan and swords and not wave and not duel:flight.gain(self)
+	if can_use_flight() and not wave and not duel:flight.gain(self)
 	var anchor=world.npcs.dummy
 	var wood=_eye(anchor,.71)+Vector3(dummy_tilt.x,0.,dummy_tilt.y)*.668
 	var hit_axis=(axis+axis.orthogonal()*[.199,-.231,.077,-.15,.03][index]).normalized()
@@ -1437,7 +1451,7 @@ func _cut():
 			_splinter(facing,swing)
 	if not duel or ending():return
 	if pos.distance_to(enemy_pos)>REACH[swing] or facing.dot(_toward(pos,enemy_pos))<(.48 if swing==4 else -.02):return
-	if wenyan and swords:flight.gain(self)
+	if can_use_flight():flight.gain(self)
 	var guarding=foe_guard and foe_move=="recover"
 	var damage=[4.2,4.7,5.35,9.85,8.17][swing]
 	var chipped=[4.,5.,5.7,10.3,8.5][swing]
@@ -1460,7 +1474,7 @@ func _cut():
 	_damage_foe(damage,chipped)
 
 func _reflect(at,axis):
-	if wenyan and swords:flight.gain(self,2)
+	if can_use_flight():flight.gain(self,2)
 	var spot=_eye(at)
 	fx.burst(spot,"spark",24,axis)
 	fx.star(spot+VIEW*.18,1.36,.24)
@@ -1504,7 +1518,7 @@ func _wave_contact(blade):
 	var returned=blade.deflected
 	var index=blade.ordinal
 	if ending():return
-	if wenyan and swords and not returned:flight.gain(self)
+	if can_use_flight() and not returned:flight.gain(self)
 	var tip=_eye(enemy_pos,.72)
 	var guarding=foe_guard and not returned
 	var harm=(13.6 if returned else 5.9+index*.84)*(.55 if guarding else 1.)
@@ -1656,7 +1670,7 @@ func _bullet_time(time:float,rate:float):
 	slow_rate=rate
 
 func _parry():
-	if wenyan and swords:flight.gain(self,2)
+	if can_use_flight():flight.gain(self,2)
 	parries+=1
 	var center=(_eye(enemy_pos)+_eye(pos))*.5+Y*.15
 	rival_bind=center
@@ -1686,7 +1700,7 @@ func _parry():
 	_damage_foe(4.8 if foe_kind==1 else 3.1,42. if foe_kind==1 else 34.)
 
 func _evade():
-	if wenyan and swords:flight.gain(self)
+	if can_use_flight():flight.gain(self)
 	perfect=true
 	dodge_count+=1
 	qi=minf(100.,qi+16.)
@@ -1913,7 +1927,7 @@ func _foe_ambient(dt):
 
 
 func _combat_effects(step):
-	if (wenyan and swords) or riding() or (fx.flock and fx.flock.visible):fx.flight_ink(self)
+	if can_use_flight() or riding() or (fx.flock and fx.flock.visible):fx.flight_ink(self)
 	if state=="art" and cut_frame and step>0. and art_step in [0,1]:
 		fx.echo()
 	if shield>0.:
@@ -1955,6 +1969,7 @@ func _foot_plane(step,old_z):
 func tick(dt:float,active:bool):
 	dt=clampf(dt,0.,.065)
 	enabled=active
+	if swords_requested!=(swords!=null):set_swords(swords_requested)
 	var sim=dt
 	if active:
 		# Hit-stop and time dilation are local to the fighters. Menus, the

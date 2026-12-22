@@ -9,6 +9,8 @@ func run():
 	g=Game.new()
 	g.qa=true
 	root.add_child(g)
+	# Exercise the original progression without developer overrides.
+	g.prefs.set_value("developer",false)
 	g.set_process(false)
 	if g.preview!="":
 		var id="cliff" if g.preview=="practice" else g.preview

@@ -5,6 +5,7 @@ signal changed(id:String)
 const PATH="user://settings.cfg"
 const DEFAULTS={
 	"weather":0,"day":0,"master":100,"music":100,"sfx":100,"ambient":100,
+	"developer":true,"dev_swords":true,
 	"fullscreen":false,"closeup":false,"shake":true,"fps":false,"assist":false,"mute":false
 }
 const WEATHER=["晴昼","暮秋黄昏","烟雨","月夜"]

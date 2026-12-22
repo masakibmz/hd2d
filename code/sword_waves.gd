@@ -177,7 +177,7 @@ func _advance(owner,w:Wave,dt:float)->bool:
 			var post=owner.world.npcs.dummy
 			if _touch(w.p,next,post,.57):
 				w.hit_dummy=true
-				if owner.wenyan and owner.swords:owner.flight.gain(owner)
+				if owner.can_use_flight():owner.flight.gain(owner)
 				owner._splinter(w.axis,2,true,w)
 				if w.slot>=0:w.span=minf(w.span,.95+(post-w.p).dot(w.axis))
 				if w.ordinal==2:owner.fx.blossom(owner._eye(post),w.axis)
