@@ -138,6 +138,7 @@ var match_age=0.
 var invulnerable=0.
 var stun_left=0.
 var arc_height=0.
+var air=preload("res://code/air_forms.gd").new()
 var ride_dir=Vector2.RIGHT
 var ride_turn=0.
 var ride_wind=0.
@@ -382,11 +383,14 @@ func turn_toward(target:Vector2):
 func equip(index:int):
 	# This is paint only. In particular do not reset an active wave,
 	# the three shoulder slots or the charge qualification.
+	if air.mode!="" or air.recall>0. or air.wave:
+		air.pending_style=index
+		return
 	fx.style=index
 	hero.equip(index)
 	_bind_outline()
 	for e in fx.echoes:
-		if e.body==hero and e.node.material_override.get_shader_parameter("trail") not in [hero.TINGMING,hero.WIND,hero.CURRENTS,hero.BOARDING]:
+		if e.body==hero and e.node.material_override.get_shader_parameter("trail") not in [hero.TINGMING,hero.WIND,hero.CURRENTS,hero.BOARDING,hero.AIR]:
 			e.node.material_override.set_shader_parameter("equipment",index)
 	if fx.sheets:fx.sheets.brush.style=index
 
@@ -404,7 +408,7 @@ func set_swords(on:bool,awaken=false):
 	if on==(swords!=null):return
 	# A returning blade still owns its slot. Finish the stroke before
 	# changing the rig, without dropping hostile waves or resetting a duel.
-	if state in ["flight","wave","prime","charge"] or flight.coda:return
+	if state in ["flight","wave","prime","charge","break"] or flight.coda:return
 	for w in waves.active:
 		if not w.hostile:return
 	if on:
@@ -416,6 +420,7 @@ func set_swords(on:bool,awaken=false):
 		if flight.hover:flight.ground(self)
 		flight.reset()
 		follow_through=-1.
+		air.reset()
 		swords.free()
 		swords=null
 
@@ -481,6 +486,7 @@ func heal():
 	qi_wait=0.
 
 func press_reset():
+	air.reset()
 	_land()
 	sprint_time=0.
 	follow_through=-1.
@@ -916,6 +922,7 @@ func command(action:String,source=1):
 		_pose()
 		return
 	if action=="release":
+		if air.mode in ["summon","ward"]:air.cancel(self)
 		intent.reset()
 		holding=false
 		hold=0.
@@ -936,7 +943,8 @@ func command(action:String,source=1):
 	if action in ["attack_up","guard_up"]:
 		if intent.lift("attack" if action=="attack_up" else "guard",source):
 			if state in ["prime","charge"]:
-				if state=="prime" and flight.heart>0.:flight.request(self,"attack")
+				if air.mode=="summon":air.release(self)
+				elif state=="prime" and flight.heart>0.:flight.request(self,"attack")
 				elif charge==0:_light()
 				else:_discharge()
 		return
@@ -946,6 +954,11 @@ func command(action:String,source=1):
 		_glyph("气短",_eye(pos))
 		return
 	intent.press(action,source)
+	if air.mode=="cut":
+		intent.lifetime=maxf(intent.lifetime,air.CATCH[air.school]+.19-elapsed)
+		return
+	if air.wave:
+		intent.lifetime=maxf(intent.lifetime,1.42)
 	if state=="flight":
 		# A fresh tap always gets one link. Releasing a hold never
 		# manufactures another tap, including across a hit stop.
@@ -973,7 +986,7 @@ func _draw_sword():
 func _consume():
 	var key=intent.pending
 	if key=="" or sit or ending() or stun_left>0. or state=="execute":return
-	if state=="flight":return
+	if state in ["flight","break"] or air.gate(self):return
 	if state=="dash" and elapsed<(.202 if key=="attack" else .239):return
 	if state=="taiji" and elapsed<.195:return
 	if state=="art":
@@ -999,6 +1012,11 @@ func _consume():
 		return
 	intent.clear()
 	if key=="execute" and not can_execute():return
+	if air.take(self,key):return
+	if air.controls(self):
+		air.cancel(self)
+		# The destination cel owns the steel as soon as it shows the hand.
+		air.recall=0.
 	_land()
 	sprint_time=0.
 	if key!="attack":intent.primary=0
@@ -1199,8 +1217,12 @@ func riding():
 	return ride_requested or ride_height>0.
 
 func toggle_ride():
-	if sit or duel or busy or state!="idle" or flight.heart>0. or flight.coda:return
+	if air.mode in ["edict","rush","slip"] or air.wave or air.pickup>0.:
+		air.queued_space=not air.queued_space
+		return
+	if sit or busy or state!="idle" or flight.heart>0. or flight.coda or not swords:return
 	if not riding():
+		armed=false
 		ride_dir=facing
 		ride_wind=0.
 		ride_turn=0.
@@ -1237,8 +1259,9 @@ func _free_move(dt):
 	if riding():
 		ride_height=move_toward(ride_height,1. if ride_requested else 0.,dt/(.296 if ride_requested else .333))
 		arc_height=smoothstep(0.,1.,ride_height)*(1.15+.07*sin(cycle*4.7))
-		target_speed=Motion.RIDE_SPEED if ride_requested else Motion.JOG_SPEED
-		if not riding():_foot(true)
+		if not charging and not holding:target_speed=Motion.RIDE_SPEED if ride_requested else Motion.JOG_SPEED
+		if not riding():
+			_foot(true)
 	if state=="sheathe" and (elapsed>.25 or input!=Vector2.ZERO):
 		armed=false
 		state="idle"
@@ -1276,7 +1299,14 @@ func _tick_dash(dt):
 	_travel(facing*dist)
 	speed=Vector2.ZERO
 	arc_height=.21*sin(u*PI) if gait.face%2 else .115*sin(u*PI)
+	if air.mode=="slip":arc_height+=air.height+.42*sin(PI*u)
 	if u>=1.:
+		if air.mode=="slip":
+			state="idle"
+			air.mode=""
+			elapsed=0.
+			busy=false
+			return
 		arc_height=0.
 		state="idle"
 		elapsed=0.
@@ -1334,7 +1364,10 @@ func _tick_form(dt):
 		if spill>0.:_tick_form(spill)
 		return
 	if t+.000001>=duration:
-		if state=="wave" and swords and charge_echo==3 and not ending():follow_through=0.
+		if air.mode=="edict":
+			air.mode=""
+			follow_through=-1.
+		elif state=="wave" and swords and charge_echo==3 and not ending():follow_through=0.
 		art_step=-1
 		state="idle"
 		busy=false
@@ -1373,6 +1406,10 @@ func _tick_hero(dt):
 	if can_use_flight():
 		flight.tick(self,dt)
 		if ending() or state=="flight":return
+	air.update(self,dt)
+	if state=="break":
+		air.tick_cut(self,dt)
+		return
 	if momentum.length_squared()>.001:
 		var loss=exp(-dt*11.3)
 		_travel(momentum*(1.-loss)/11.3)
@@ -1407,6 +1444,7 @@ func _tick_hero(dt):
 			notes+=1
 	elif intent.secondary and not holding:_block(false)
 	elif not intent.secondary and hold<=0. and holding:
+		if air.mode=="ward":air.relax(self)
 		holding=false
 		state="idle"
 		elapsed=0.
@@ -1496,7 +1534,8 @@ func _launch_wave(w):
 	# Play one acoustic attack at each real launch, never while merely queued.
 	var j=w.ordinal
 	w.style=fx.style
-	if swords:swords.launch(self,w)
+	if air.mode=="edict" and j==0:air.launch(self,w)
+	elif swords:swords.launch(self,w)
 	if swords and not w.deflected:
 		var turn=[0,3,1][j]
 		if fx.sheets:fx.sheets.slash(_point(pos),w.axis,turn)
@@ -1769,6 +1808,7 @@ func _incoming(kind,axis,touched,graze,overrun=0.):
 	else:
 		if holding and kind!=2:qi=0.
 		scars+=1
+		if air.controls(self):air.cancel(self)
 		flight.ground(self)
 		hero_hurt=.52
 		pause_hit=.068
@@ -1935,7 +1975,9 @@ func _foe_ambient(dt):
 
 
 func _combat_effects(step):
-	if can_use_flight() or riding() or (fx.flock and fx.flock.visible):fx.flight_ink(self)
+	if can_use_flight() or riding() or air.controls(self) or (fx.flock and fx.flock.visible):
+		fx.flight_ink(self)
+		if swords:air.trace(self,step)
 	if state=="art" and cut_frame and step>0. and art_step in [0,1]:
 		fx.echo()
 	if shield>0.:
@@ -1946,7 +1988,7 @@ func _combat_effects(step):
 	if state=="dash" and ghost_index<2 and elapsed>=[.021,.111][ghost_index] and step>0.:
 		fx.echo(perfect)
 		ghost_index+=1
-	if state=="charge":
+	if state=="charge" and air.mode=="":
 		var tip=hero.steel_point(true)
 		var hand=hero.steel_point(false)
 		if swords:fx.orbit(self,hand,tip)
@@ -2039,7 +2081,7 @@ func tick(dt:float,active:bool):
 			foe_gait.request(enemy_dir)
 			foe_gait.advance(display,enemy_pos-old_enemy,maxf(.79,foe_speed/3.),foe_move in ["rest","pursue","recover"],3.17)
 			foe_gait.pivot(display)
-	if riding() or flight.hover or flight.move=="gather":
+	if riding() or air.mode!="" or flight.hover or flight.move=="gather":
 		var diff=ride_dir.angle_to(facing)
 		ride_dir=ride_dir.rotated(clampf(diff,-display*12.,display*12.))
 		ride_turn=move_toward(ride_turn,minf(1.,absf(diff)*1.2),display*9.)

@@ -114,20 +114,23 @@ func _rider(a,f,t):
 	p-=UP*([.031,.049,.027][style]*length)
 	var reach=lerpf(length*.478,1.90 if vertical>0. else length*.55,vertical*vertical)
 	var center=p+leading*(reach-length*.5)
-	var lift=a.ride_height if a.riding() else smoothstep(.0,.85,a.arc_height)
+	var lift=1. if a.air.mode!="" else (a.ride_height if a.riding() else smoothstep(.0,.85,a.arc_height))
 	var part=smoothstep(0.,.91,lift)
 	if part<1. and a.swords:
-		var b=a.swords.blades[style]
 		var arc=sin(PI*part)
-		center=b.rest.lerp(center,part)+X*arc*(.81 if a.ride_dir.x>=0. else -.81)+VIEW*arc*.46
-		leading=UP.rotated(VIEW,lerp_angle(b.angle,atan2(-leading.x,vertical),part))
-		length=lerpf(b.length0,length,part)
+		center=a.air.scabbard(a).lerp(center,part)+X*arc*(.81 if a.ride_dir.x>=0. else -.81)+VIEW*arc*.46
+		leading=UP.rotated(VIEW,lerp_angle(-1.12 if a.hero.look!=3 else 1.12,atan2(-leading.x,vertical),part))
+		length=lerpf(1.12,length,part)
+	a.air.place(a,center,leading,length)
+	center=a.air.center
+	leading=a.air.leading
+	length=a.air.size
 	var tip=center+leading*length*.5
 	var across=VIEW.cross(leading).normalized()
 	var amount=1. if a.swords else part
 	var pressure0=clampf(a.ride_wind*.47+a.ride_turn*.33+absf(a.ride_surge)+sin(PI*part)*.8,0.,1.)
 	_sword(tip,leading,length,amount,style,7,Shape.RIDE,pressure0)
-	if amount<.01:return
+	if amount<.01 or a.air.mode!="" or a.air.recall>0. or a.air.wave:return
 	var tail=tip-leading*length*.962
 	var speed=a.ride_wind
 	var gain=amount*part*(.33+.48*speed+.19*pressure0)
@@ -176,7 +179,7 @@ func _array(a,f,t):
 	var active=t<.89
 	if not active:return
 	var gain=smoothstep(.284,.483,t)*(1.-smoothstep(.734,.87,t))
-	if t<.547:
+	if t<.547 and a.air.mode!="array":
 		var hand=a.hero.steel_point(false)
 		var other=a.hero.socket_point(a.hero.fingers)
 		_shine(other+Y*.054,Y,.113,.86*sin(PI*t/.547),PALE[style])
@@ -185,6 +188,7 @@ func _array(a,f,t):
 	# Tiered ranks. Delay the far needles by a few thousandths of a
 	# second each. The centre lane stays clear for the live opponent.
 	var total=29 if sky and sky.lite else 47
+	if a.air.mode=="array":total=10 if sky and sky.lite else 16
 	for i in total:
 		var ring=float(i%3)
 		var theta=i*2.399963+.31*t+.16*ring
@@ -318,6 +322,15 @@ func _thread(a,f,t):
 	var home=a._eye(f.start,f.height+.87)
 	var away=a._eye(f.end,a.arc_height+.79)
 	var u=smoothstep(.029,.214,t)
+	if a.air.mode=="rush":
+		# Draw behind the trailing boot, leaving both shoulders and the seal clear.
+		var path=a._point(a.pos,a.arc_height-.15)-dir*.61
+		var base=a._point(f.start,f.height-.13)
+		var light=smoothstep(.05,.124,t)*(1.-smoothstep(.18,.34,t))
+		for i in 2:
+			var side=crosswind*(.51 if i==0 else -.67)
+			_streak(base,base+side-UP*.64,path+side*.81-UP*.28,path,.038 if i==0 else .021,light*.62,style,11)
+		return
 	var hand=a.hero.steel_point(true)
 	var b=home+Y*.34+crosswind*.81
 	var c=away+crosswind*.79+Y*.24
@@ -486,7 +499,8 @@ func flight_ink(a):
 	if f.pass_age<.87:_late_blades(a,f)
 	if (f.move=="fall" and f.hit) or f.coda:
 		if fall_fade(f)>.001:_merge(a,f,f.BEAT.fall[0]+f.after)
-	if a.riding() or f.hover or f.move=="gather":_rider(a,f,t)
+	a.air.active=false
+	if a.air.visible(a):_rider(a,f,t)
 	match f.move:
 		"gather":_array(a,f,t)
 		"fall":

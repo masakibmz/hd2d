@@ -717,6 +717,7 @@ func _input(event):
 	if tea>0.:return
 	if key==KEY_SPACE and act=="":
 		if _swords_enabled() and land.map!="room":
+			if not cast.swords:cast.set_swords(true)
 			cast.toggle_ride()
 		elif prefs.values.developer and not prefs.values.dev_swords:
 			ink.notice("请在设置的助战页开启三剑",1.33)
@@ -739,7 +740,7 @@ func _input(event):
 		"flight","ultimate":
 			if cast.can_use_flight():cast.command(act)
 		"dash":
-			if cast.duel or land.arena:cast.command("dash")
+			if cast.duel or land.arena or cast.riding():cast.command("dash")
 		"parry":cast.command("parry")
 		"guard":cast.command("guard",source)
 		"taiji","taiji_alt":

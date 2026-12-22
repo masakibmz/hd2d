@@ -30,6 +30,7 @@ var end=Vector2.ZERO
 var aim=Vector2.ZERO
 var axis=Vector2.RIGHT
 var pass_age=9.
+var sky_pass=false
 var pass_start=Vector2.ZERO
 var pass_target=Vector2.ZERO
 var late=0
@@ -54,6 +55,7 @@ func reset():
 	cooldown=0.
 	hover=false
 	pass_age=9.
+	sky_pass=false
 	after=9.
 	auto_end=false
 	following=false
@@ -99,6 +101,9 @@ func _landing(a,reach:float)->Vector2:
 	return start
 
 func _begin(a,id):
+	if id=="gather" and a.air.mode=="":
+		a.ride_dir=a.facing
+	if id!="gather":hover=false
 	move=id
 	following=false
 	hit=false
@@ -271,9 +276,9 @@ func _advance(a,t,dt):
 	match move:
 		"pass":
 			u=smoothstep(.058,.227,t)
-			arc=.21*sin(PI*u)
+			arc=height+.36*sin(PI*u) if a.air.mode=="rush" else .21*sin(PI*u)
 		"gather":
-			arc=smoothstep(.43,.84,t)*1.26
+			arc=height+.42*sin(PI*t/.88)+.11*smoothstep(.52,.88,t) if a.air.mode=="array" else smoothstep(.43,.84,t)*1.26
 			if t>=.353 and t-dt<.353:a.sound.emit("array",a._eye(start),-8.)
 			if t>=.519 and t-dt<.519:a.sound.emit("flight",a._eye(aim),-7.)
 		"dive","plunge":
@@ -312,6 +317,7 @@ func _strike(a):
 	var center=a._eye(aim,.89)
 	match move:
 		"pass":
+			sky_pass=a.air.mode=="rush"
 			pass_start=start
 			pass_target=aim if aim.distance_to(end)<2. else end
 			pass_age=a.elapsed
@@ -321,7 +327,7 @@ func _strike(a):
 			a.sound.emit("release_wave",center,-4.)
 			a._impulse(a._point(aim),axis,"landing",1.61)
 			a.fx.burst(center,"leaf",14,axis,1.46)
-			_damage(a,aim,3.8,6.,11.,2)
+			if a.air.mode!="array":_damage(a,aim,3.8,6.,11.,2)
 		"fall":
 			impacts+=1
 			a.sound.emit("execute3",center,-3.)
@@ -375,6 +381,9 @@ func tick(a,dt):
 	var t=a.elapsed
 	var times=BEAT[move]
 	_advance(a,t,dt)
+	if a.air.mode=="array":
+		a.air.rain(a)
+		if a.ending():return
 	if not hit and t+.000001>=times[0]:
 		_strike(a)
 		if a.ending():return
@@ -398,4 +407,9 @@ func tick(a,dt):
 			_begin(a,CHASE[next_cut])
 			following=true
 			return
-	if t>=times[2] or a.intent.pending!="":_rest(a)
+	if t>=times[2] or a.intent.pending!="":
+		_rest(a)
+		if a.air.mode=="rush":
+			a.ride_requested=true
+			a.ride_height=1.
+			a.arc_height=1.15

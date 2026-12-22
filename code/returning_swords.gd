@@ -46,6 +46,10 @@ class Blade extends MeshInstance3D:
 	var was_lit=false
 
 var blades:Array[Blade]=[]
+# The ride is the physical weapon, only its wake shares this mesh pool.
+var trail=Blade.new()
+# Limit for available auxiliaries in an aerial form. All three remain drawn.
+var count=3
 var order=[0,1,2]
 var pick_rng=RandomNumberGenerator.new()
 var last_single=-1
@@ -56,6 +60,7 @@ var ground=0.
 
 func _ready():
 	var shape=_condensation()
+	add_child(trail)
 	for i in 3:
 		var blade=Blade.new()
 		blade.name="Blade%d"%(i+1)
@@ -118,7 +123,7 @@ func _make_strip(b:Blade,mat:Material):
 	b.add_child(b.strip)
 
 func reset(actor,awaken=false):
-	for b in blades:
+	for b in blades+[trail]:
 		if not b.strip.mesh and actor.fx.sheets:_make_strip(b,actor.fx.sheets.brush.material)
 	dock_all()
 	age=0. if awaken else 2.
@@ -135,6 +140,9 @@ func dock(slot:int):
 	b.dim=0.
 
 func dock_all():
+	trail.strip.hide()
+	trail.path.clear()
+	trail.ages.clear()
 	for i in 3:
 		dock(i)
 		var b=blades[i]
@@ -171,13 +179,13 @@ func prepare(limit:int):
 			order.push_front(picked)
 
 func due(actor,slot:int)->float:
-	if actor.state!="charge":return INF
-	var j=order.find(slot)
+	if slot==3 or actor.state!="charge":return INF
+	var j=order.find(slot)+int(actor.air.mode=="summon")
 	if j>=actor.charge_limit:return INF
 	return maxf(0.,actor.EDGES[j]-actor.elapsed)
 
 func launch(actor,w):
-	var i=order[w.ordinal]
+	var i=order[w.ordinal-int(actor.air.mode=="edict")]
 	if actor.charge_limit==1:last_single=i
 	var b=blades[i]
 	w.slot=i
@@ -385,7 +393,14 @@ func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 	if actor.hero.clip in [&"walk",&"walk_armed",&"run",&"run_armed",&"reverse",&"reverse_armed",&"brake",&"brake_armed"]:
 		origin+=Vector2(actor.hero.hip.x*(-1. if actor.hero.flip_h else 1.)*.68,clampf(actor.hero.hip.y+19.,-3.,3.))
 	var holding=actor.state=="charge" or (actor.state=="prime" and not actor.flight.hover)
-	if holding and actor.charge_limit==1 and i==order[0]:
+	if holding and actor.air.mode=="summon":
+		# One real sword first. Unqualified spirits never leave their sockets.
+		var tier=order.find(i)+1
+		if tier<actor.charge_limit:
+			var ratio=smoothstep(actor.EDGES[tier-1],actor.EDGES[tier],actor.elapsed)
+			b.draw_time=lerpf(DEPART[i],SEAT[i],ratio)
+		else:b.draw_time=0.
+	elif holding and actor.charge_limit==1 and i==order[0]:
 		# A single note must seat even the slowest of the three by its first edge.
 		var progress=clampf((actor.elapsed-DEPART[0])/(actor.EDGES[0]-DEPART[0]),0.,1.)
 		b.draw_time=lerpf(DEPART[i],SEAT[i],progress)+maxf(0.,actor.elapsed-actor.EDGES[0])
@@ -421,6 +436,8 @@ func _layout(actor,b:Blade,i:int,dt:float,lit:bool):
 # to sword_flight. A real wave always has priority over this visual path.
 func _pass(actor,b:Blade,i:int,dt:float)->bool:
 	var f=actor.flight
+	if actor.air.mode=="array":return _rain(actor,b,i,dt)
+	if f.sky_pass and actor.air.pursuit.size()<3:return _relay(actor,b,i,dt)
 	var t=f.pass_age-f.LATE[i]
 	if t<-.16 or t>=.26 or actor.ending():
 		b.chasing=false
@@ -435,6 +452,8 @@ func _pass(actor,b:Blade,i:int,dt:float)->bool:
 	var target=actor._eye(f.pass_target,.82)
 	var axis=Vector3(f.pass_target.x-f.pass_start.x,0.,f.pass_target.y-f.pass_start.y).normalized()
 	var wing=axis.cross(Y)*[.76,-.95,.58][i]
+	if f.sky_pass:
+		wing=wing*1.48+UP*[.92,-.48,1.23][i]
 	var p:Vector3
 	var u=smoothstep(0.,.26,t)
 	if t<0.:
@@ -453,8 +472,65 @@ func _pass(actor,b:Blade,i:int,dt:float)->bool:
 	_wake(actor,b,float(t>=0.),k,i)
 	return true
 
+# If only one or two spirits are free, keep them in motion across the
+# intermediate beats instead of drawing additional blades.
+func _relay(actor,b:Blade,i:int,dt:float)->bool:
+	var slots=actor.air.pursuit
+	var rank=slots.find(i)
+	if rank<0:return false
+	var f=actor.flight
+	var time=f.pass_age
+	var first=f.LATE[rank]
+	var final=f.LATE[rank if rank==1 else 2]
+	if time<first-.16 or time>final+.252:
+		b.chasing=false
+		return false
+	if not b.chasing:
+		b.chasing=true
+		b.chase_from=b.rest
+		b.path.clear()
+		b.ages.clear()
+	var target=actor._eye(f.pass_target,.82)
+	var u=smoothstep(first-.16,first,time)
+	var v=smoothstep(final,final+.252,time)
+	var wing=X*(1. if rank==0 else -1.)+UP*.76
+	var p=b.chase_from.lerp(target,u)+wing*sin(PI*u)
+	if v>0.:p=target.lerp(b.rest,v)-wing*sin(PI*v)
+	elif time>first and time<final:
+		var j=1 if slots.size()==1 and time>f.LATE[1] else 0
+		var turn=(time-f.LATE[j])/(f.LATE[j+slots.size()]-f.LATE[j])
+		p+=wing.rotated(VIEW,PI*turn)*sin(PI*turn)
+	var k=u*(1.-v)
+	_place(b,p,b.angle+TAU*(time-first+.16)/(final-first+.412),b.length0*(1.-.25*k),k,1.,i,k)
+	if dt>0.:_trace(b,p,.118)
+	_wake(actor,b,v,k,i)
+	return true
+
+func _rain(actor,b:Blade,i:int,dt:float)->bool:
+	var rank=actor.air.pupils.find(i)
+	if rank<0:return false
+	var t=actor.elapsed
+	var start=.063+rank*.078
+	var stamp=actor.air.RAIN[3-actor.air.pupils.size()+rank]
+	var end=.79+rank*.042
+	if t<=start or t>=end:return false
+	var target=actor._eye(actor.flight.aim,.85)
+	var side=[-1.,1.,-.43][rank]
+	var wing=X*side+Vector3.BACK*[.5,-.4,-.8][rank]
+	var crest=b.rest+wing*1.25+UP*(1.41+.26*rank)
+	var u=smoothstep(start,stamp,t)
+	var v=smoothstep(stamp,end,t)
+	var p=b.rest.bezier_interpolate(crest, target+wing*1.73+UP*(2.4-rank*.4),target,u)
+	if v>0.:p=target.bezier_interpolate(target-wing*.95-UP*.54,b.rest-wing+UP*.61,b.rest,v)
+	var k=smoothstep(0.,.31,u)*(1.-smoothstep(.51,1.,v))
+	var angle=lerp_angle(b.angle,side*(2.77+.63*v),k)
+	_place(b,p,angle,b.length0*(1.-.24*k),k,1.,i,k)
+	if dt>0.:_trace(b,p,.13)
+	_wake(actor,b,v,.78*k,i)
+	return true
+
 func _rest(actor,b:Blade,i:int,dt:float):
-	var j=order.find(i)
+	var j=order.find(i)+int(actor.air.mode in ["summon","edict"])
 	var charging=actor.state=="charge"
 	var cutting=actor.state=="wave" and actor.wave_cuts<actor.charge_echo
 	var lit=(charging and actor.charge>j) or (cutting and actor.charge_echo>j and actor.wave_cuts<=j)
@@ -462,11 +538,6 @@ func _rest(actor,b:Blade,i:int,dt:float):
 	if b.flight:
 		b.show()
 		_fly(actor,b,dt)
-		return
-	var ridden=actor.riding() or actor.flight.hover or actor.flight.move=="gather"
-	b.visible=not (ridden and i==style)
-	if not b.visible:
-		b.strip.hide()
 		return
 	if _pass(actor,b,i,dt):return
 	if lit and not b.was_lit:b.pulse=1.

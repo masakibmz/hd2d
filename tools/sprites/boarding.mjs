@@ -17,7 +17,12 @@ export function rider(key,f,i,row,wind,settled=false){
    flow,wind,twist:roll,armed:false,noSheath:true,planted:settled,sign:rear?180-sign:side?sign:sign*.55-40});
  // The wrist leads the two fingers. The returning blade uses the other palm.
  const result=draw(key,i,f,false,null,d);
- result.marks.tip=[Math.round(d.hand[0]+(side?30:22*m)),Math.round(v+9)];
+ if(key!=='receive'){
+   result.marks.tip=[Math.round(d.hand[0]+(side?30:22*m)),Math.round(v+9)];
+   return result;
+ }
+ const angle=[5,-21,-54][i]*Math.PI/180;
+ result.marks.tip=[Math.round(d.hand[0]+(side?31:22*m)*Math.cos(angle)),Math.round(v+31*Math.sin(angle))];
  return result;
 }
 const rise=[

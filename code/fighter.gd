@@ -10,6 +10,7 @@ const CURRENTS=preload("res://assets/sprites/r15/currents.png")
 const CURRENT_DATA=preload("res://assets/sprites/r15/currents.tres")
 static var exposures={}
 static var painted={}
+const AIR=preload("res://assets/sprites/r15/air.png")
 const BOARDING=preload("res://assets/sprites/r15/boarding.png")
 const WIND=preload("res://assets/sprites/hero/wind.png")
 const WIND_POINTS=preload("res://assets/sprites/hero/wind.tres")
@@ -126,6 +127,7 @@ func _with_sky()->SpriteFrames:
 			_mounted.add_frame(id,cel)
 	_mount_stance(marks)
 	_mount_cels(marks,CURRENTS,CURRENT_DATA,3)
+	_mount_cels(marks,AIR,preload("res://assets/sprites/r15/air.tres"),1)
 	_mount_cels(marks,BOARDING,preload("res://assets/sprites/r15/boarding.tres"),1)
 	_mounted.set_meta("marks",marks)
 	return _mounted
@@ -271,6 +273,7 @@ func hero_pose(c):
 	var t:float=c.elapsed
 	var i=floori(t*12.+.000012)
 	var face=c.gait.face
+	if c.air.pose(c,self):return
 	if c.riding() or (c.flight.hover and c.state=="idle"):
 		var dir=c.ride_dir
 		var diagonal=absf(dir.x)>.41 and absf(dir.y)>.37
