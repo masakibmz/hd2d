@@ -143,6 +143,7 @@ var ride_dir=Vector2.RIGHT
 var ride_turn=0.
 var ride_wind=0.
 var ride_surge=0.
+var ride_only=false
 var ride_requested=false
 var ride_height=0.
 var sprint_time=0.
@@ -1261,6 +1262,7 @@ func _free_move(dt):
 		arc_height=smoothstep(0.,1.,ride_height)*(1.15+.07*sin(cycle*4.7))
 		if not charging and not holding:target_speed=Motion.RIDE_SPEED if ride_requested else Motion.JOG_SPEED
 		if not riding():
+			armed=false
 			_foot(true)
 	if state=="sheathe" and (elapsed>.25 or input!=Vector2.ZERO):
 		armed=false
@@ -2025,6 +2027,11 @@ func tick(dt:float,active:bool):
 		for i in slices:tick(dt/slices,true)
 		return
 	enabled=active
+	# Story districts that only allow travelling must not acquire the mountain
+	# ground kit just because the player used Space once.
+	if ride_only and not riding() and air.mode=="" and not air.wave and air.recall<=0.:
+		set_swords(false)
+		if not swords:ride_only=false
 	if swords_requested!=(swords!=null):set_swords(swords_requested)
 	var sim=dt
 	if active:

@@ -527,10 +527,20 @@ func bout():
 func duel_motion():
 	label="duel movement"
 	bout()
+	g.ink.progress.three_swords=false
+	tap(KEY_SPACE)
+	check(not a.riding(),"locked in duel before learning")
 	g.ink.progress.three_swords=true
 	tap(KEY_SPACE)
-	check(not a.riding(),"no travel in duel")
+	step(ceili(.32*hz))
+	check(a.riding() and a.air.active and a.swords.docked()==3,"unlocked aerial duel")
+	tap(KEY_SPACE)
+	step(ceili(.36*hz))
+	check(not a.riding() and not a.air.active and not a.swords,"land back in ground-only district")
 	g.ink.progress.three_swords=false
+	# Test movement before the first enemy strike, as in the original bout.
+	# The additional mount and landing above consumed 680 ms of its windup.
+	bout()
 	event(KEY_A,true)
 	step(ceili(.14*hz))
 	check(is_equal_approx(a.speed.x,-5.3),"strafe")

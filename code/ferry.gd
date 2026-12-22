@@ -229,6 +229,7 @@ func _sync_swords(awaken=false):
 	var enabled=_swords_enabled()
 	var district=land.map!="room" if prefs.values.developer else land.map in ["trail","cliff"]
 	if not enabled:cast._land()
+	cast.ride_only=false
 	cast.set_swords(enabled and district,awaken)
 
 func _preference(id):
@@ -717,7 +718,9 @@ func _input(event):
 	if tea>0.:return
 	if key==KEY_SPACE and act=="":
 		if _swords_enabled() and land.map!="room":
-			if not cast.swords:cast.set_swords(true)
+			if not cast.swords and not cast.busy and cast.state=="idle" and not cast.sit:
+				cast.set_swords(true)
+				cast.ride_only=cast.swords!=null
 			cast.toggle_ride()
 		elif prefs.values.developer and not prefs.values.dev_swords:
 			ink.notice("请在设置的助战页开启三剑",1.33)
