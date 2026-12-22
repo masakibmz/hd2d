@@ -160,7 +160,7 @@ func _special(data,k):
 		_tracked("处决" if close else "气竭",pos.x+(9. if close else 0.),pos.y-2.,31,_alpha(Color("ffe48c"),a),2.,BRUSH,true,.92)
 		var tip=pos+Vector2(0.,26.)
 		_leaf(tip,tip+Vector2(0.,-12.),4.2,_alpha(POISE,a))
-	elif data.get("warning",-1)>=0:
+	elif data.get("warning",-1)>=0 and not data.has("lesson"):
 		var id=data.warning
 		var tone=[IVORY,Color("ff7552"),Color("ffd052"),QI][id]
 		var caption=prefs.text(["{parry} / {guard}  卸势","红招  {parry} / {guard}  卸势","金招  {dash}  闪避","剑气  {taiji} / {taiji_alt}  太极"][id])
@@ -217,6 +217,20 @@ func _inscription(data,k):
 		_mist(960.,y+55.,697.,63.,_alpha(SOOT,.67*a))
 		_tracked(_record_line(data),960.,y+53.,19,_alpha(IVORY,a),1.,SONG,true,.79)
 
+func _lesson(lesson,k):
+	var tone=GLAZE if lesson.passed else HONEY
+	if lesson.retry:tone=Color("ffb798")
+	var title="%s　·　%d / %d"%[lesson.title,lesson.step,lesson.total]
+	if lesson.passed:title="得要领　·　"+title
+	if lesson.retry:title="再试　·　"+title
+	var size=27
+	while size>16 and _length(lesson.detail,SONG,size,1.)>836.:size-=1
+	var w=maxf(490.,_length(lesson.detail,SONG,size,1.)+174.)
+	_mist(960.,712.,w*1.34,172.,_alpha(SOOT,.81*k))
+	_wash_strip(STROKE,Rect2(960.-w*.5,705.,w,61.),_alpha(SOOT,.8*k))
+	_tracked(title,960.,680.,24,_alpha(tone,k),2.,SONG,true,.96)
+	_tracked(lesson.detail,960.,733.,size,_alpha(HONEY if lesson.now else IVORY,k),1.,SONG,true,.92)
+
 func _duel(data,k):
 	if k<=.003:return
 	var rise=(1.-_pop(_duel_age/.316))*-23.
@@ -228,6 +242,11 @@ func _duel(data,k):
 		_wash_strip(DRY,Rect2(908.,77.+rise,104.,28.),_alpha(CINNABAR,k))
 		_tracked("破势",960.,90.+rise,18,_alpha(BREATH,k),3.,SONG,true,.91)
 	_blade_meter(data,733.-rise,k)
+	if data.has("lesson"):
+		if data.lesson.skills:_skills(data,699.-rise,k)
+		_special(data,k)
+		_lesson(data.lesson,k)
+		return
 	_skills(data,699.-rise,k)
 	_inscription(data,k)
 	if data.finish_age>=0.:return

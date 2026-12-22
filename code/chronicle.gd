@@ -8,6 +8,7 @@ const IDS = ["q1_street","q2_temple","q3_duel","q4_done"]
 const FRESH = {
 	"quest":"q1_street", "coin":false, "pet":false, "tossed":false, "bamboo":false,
 	"rank":"", "closing":false, "met_tea":false, "tea_leaf":false,
+	"shen_lesson":"", "wen_lesson":"", "rubbing_read":false,
 	"three_swords":false, "cliff_rank":"", "sword":"青萍"
 }
 const LOCS = {"town":"huaidu_town","ridge":"bamboo_ridge","trail":"trail","cliff":"cliff"}
@@ -152,7 +153,7 @@ func road_open()->bool:
 
 func mountain_step()->int:
 	if progress.cliff_rank!="":return 3
-	if progress.three_swords:return 2
+	if progress.rubbing_read:return 2
 	return 1 if state.map=="trail" else 0
 
 func opponent(map_id:String)->String:
@@ -161,7 +162,7 @@ func opponent(map_id:String)->String:
 func hint(key:String)->String:
 	if book.mountain.gates.has(key):return book.mountain.gates[key]
 	if key=="swordsman":return book.dialogues[opponent(state.map)].name
-	if key=="rubbing":return "细看断碑" if progress.three_swords else "对照残拓"
+	if key=="rubbing":return "细看断碑" if progress.rubbing_read else "对照残拓"
 	match key:
 		"enter":return book.teahouse_extra.teahouse.enter
 		"exit":return book.teahouse_extra.teahouse.leave
@@ -263,7 +264,8 @@ func _page_change():
 		closed=closed or (speaker=="taoist" and progress.get("bamboo",false))
 		if not closed:options=book.dialogues[speaker].choices
 	if mode=="result" and not won and page==lines.size()-1:
-		options=book.dialogues[speaker].choices
+		options=book.dialogues[speaker].choices.duplicate(true)
+		options[0].label="再战一场"
 	queue_redraw()
 
 func interact(key:String):
@@ -272,7 +274,7 @@ func interact(key:String):
 	memo_age=20.
 	title_age=20.
 	if key=="swordsman":key=opponent(state.map)
-	if key=="rubbing" and progress.three_swords:
+	if key=="rubbing" and progress.rubbing_read:
 		notice(book.mountain.again)
 		return
 	if key=="dummy" and state.map=="cliff":
@@ -290,7 +292,7 @@ func interact(key:String):
 			else:notice(quest().detail)
 		"downhill":action.emit("ridge")
 		"summit":
-			if progress.three_swords:action.emit("cliff")
+			if progress.rubbing_read:action.emit("cliff")
 			else:notice(book.mountain.steps[1].detail)
 		"foothill":action.emit("trail")
 		"storyteller":
@@ -335,10 +337,16 @@ func duel_result(victory:bool,grade:String):
 		var grade_order=["B","A","S"]
 		if grade_order.find(rank)>grade_order.find(progress[grade_key]):progress[grade_key]=rank
 		if speaker=="swordsman":
+			var first=not progress.bamboo
 			progress.bamboo=true
 			_advance("q4_done")
-		else:pulse_time=0.
-		_pages(swordsman.on_player_win)
+			if first:
+				progress.three_swords=true
+				action.emit("learn")
+			_pages(swordsman.on_player_win if first else swordsman.rematch_win)
+		else:
+			pulse_time=0.
+			_pages(swordsman.on_player_win)
 		action.emit("saved")
 	else:
 		_pages(swordsman.on_player_lose)
@@ -367,11 +375,10 @@ func _finish():
 			dirty=_advance(answer.advance_quest)
 		elif answer.get("action","")=="start_duel":
 			begin_duel=true
-		elif answer.get("action","")=="learn" and road_open() and not progress.three_swords:
-			progress.three_swords=true
+		elif answer.get("action","")=="rubbing" and road_open() and not progress.rubbing_read:
+			progress.rubbing_read=true
 			pulse_time=0.
-			notice(book.mountain.learned,5.)
-			action.emit("learn")
+			notice(book.mountain.again,5.)
 			dirty=true
 	explore()
 	silence=.135
@@ -410,6 +417,10 @@ func _decide():
 				explore()
 				notice(quest().detail)
 				silence=.135
+				return
+			if mode=="result" and option.get("action","")=="start_duel":
+				explore()
+				action.emit("duel")
 				return
 			mode="talk"
 			response=pick
@@ -479,7 +490,7 @@ func assets_held():
 		var victory=book.dialogues.swordsman.on_player_win
 		things.append({"kind":"bamboo","name":"槐渡竹牌","note":victory[1]})
 	if road_open():
-		things.append({"kind":"rubbing","name":"四岳残拓","note":book.mountain.again if progress.three_swords else book.mountain.steps[0].detail})
+		things.append({"kind":"rubbing","name":"四岳残拓","note":book.mountain.again if progress.rubbing_read else book.mountain.steps[0].detail})
 	return things
 
 func open_folio(leaf=0):

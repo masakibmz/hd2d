@@ -96,7 +96,7 @@ func _maps():
 	step(23)
 	tap(KEY_F)
 	step(124)
-	check(g.ink.progress.three_swords and g.cast.swords!=null,"learn by input")
+	check(g.ink.progress.rubbing_read and g.cast.swords!=null,"read rubbing by input")
 	await shot("07_剑意化三",true)
 	stage("cliff",Vector2(0.,2.82))
 	await shot("08_听潮坪午后")
@@ -294,7 +294,7 @@ func run():
 	for i in 15:await frame()
 	check(not g.warming,"startup")
 	g.playing=true
-	g.ink.progress.merge({"quest":"q4_done","rank":"A","bamboo":true,"closing":true},true)
+	g.ink.progress.merge({"quest":"q4_done","rank":"A","bamboo":true,"closing":true,"three_swords":true},true)
 	if "--bench" in OS.get_cmdline_user_args():
 		await _performance()
 	elif "--strip" in OS.get_cmdline_user_args():

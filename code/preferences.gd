@@ -54,6 +54,7 @@ func _index():
 		var code=keys[id]
 		_actions[code]=id
 		_labels[id]=_name(code)
+	_labels.ride="逗号" if _actions.has(KEY_SPACE) else "空格"
 
 func _name(code:int)->String:
 	if DISPLAY.has(code):return DISPLAY[code]

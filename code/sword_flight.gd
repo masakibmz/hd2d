@@ -229,6 +229,7 @@ func _damage(a,at:Vector2,radius:float,harm:float,chip:float,index:int):
 		a.foe_impact=1.
 		a.fx.contact(impact,heading,1.38 if index==3 else .78)
 		a.sound.emit("guard" if guard else "hit",impact,-5.)
+		if a.lesson:a.lesson.contact(a,move)
 		a._damage_foe(harm*(.5 if guard else 1.),chip)
 		if a.ending():return true
 	a.pause_hit=maxf(a.pause_hit,.084 if index==3 else .027)

@@ -173,7 +173,7 @@ func _techniques(k,o):
 func _journal(k,o):
 	if road_open():
 		_tracked(book.meta.chapter,660.,132.+o,26,_alpha(CINNABAR,k),3.,SONG,false,0.)
-		_tracked("与沈霜试剑，得槐渡竹牌。守拙道人赠四岳残拓。",660.,193.+o,22,_alpha(BROWN,k),1.,SONG,false,0.)
+		_tracked("沈霜授御剑与三剑，赠竹牌。守拙道人赠四岳残拓。",660.,193.+o,22,_alpha(BROWN,k),1.,SONG,false,0.)
 		_txt(book.ui.duel_ranks.get(progress.rank,""),1440.,193.+o,23,_alpha(CINNABAR,k),SONG)
 		_tracked(book.mountain.chapter,660.,266.+o,26,_alpha(CINNABAR,k),3.,SONG,false,0.)
 		var stage=mountain_step()
@@ -182,7 +182,7 @@ func _journal(k,o):
 			var rec=book.mountain.steps[i]
 			if stage==i:_cursor(Vector2(636.,y),k,4.5)
 			_tracked(rec.title,660.,y,27,_alpha(PINE,k),2.,SONG,false,0.)
-			var line=rec.detail if i==stage else ["出试剑坪，松间有亭。","合残拓，悟得三剑去来之法。","听潮坪上，回锋问过闻砚。"][i]
+			var line=rec.detail if i==stage else ["出试剑坪，松间有亭。","覆纸验剑，辨出断碑上的回字。","听潮坪上，回锋问过闻砚。"][i]
 			_txt(line,660.,y+41.,22,_alpha(BROWN,k*.86),SONG)
 		_txt(book.ui.duel_ranks.get(progress.cliff_rank,""),1440.,530.+o,23,_alpha(CINNABAR,k),SONG)
 		return

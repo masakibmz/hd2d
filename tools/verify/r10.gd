@@ -33,9 +33,9 @@ func run():
 	await wait_sim(36)
 	var h=g.ink
 	expect(g.cast.hp==77. and h.progress.coin and h.progress.rank=="S","old flags")
-	expect(not h.road_open() and not h.progress.three_swords and h.progress.cliff_rank=="","old defaults")
+	expect(not h.road_open() and h.progress.three_swords and not h.progress.rubbing_read and h.progress.cliff_rank=="","old defaults")
 	await change("pass","ridge")
-	expect(not g.land.marks.has("ascent") and not g.cast.swords,"old locked north")
+	expect(not g.land.marks.has("ascent") and g.cast.swords,"old locked north")
 	await change("return","town")
 	await dialogue("taoist")
 	expect(h.road_open() and h.progress.quest=="q4_done","closing")
@@ -84,8 +84,9 @@ func examine_routes():
 
 func climb():
 	var h=g.ink
+	var before=h.progress.duplicate()
 	examine_routes()
-	expect(not g.cast.swords and h.mountain_step()==1,"not learned yet")
+	expect(g.cast.swords and h.mountain_step()==1,"read rubbing first")
 	await interact("kettle")
 	expect("添过水" in h.memo,"kettle")
 	await interact("sandals")
@@ -99,17 +100,17 @@ func climb():
 	await wait_sim(8)
 	tap(KEY_ESCAPE)
 	await wait_sim(35)
-	expect(not h.progress.three_swords and not g.cast.swords and h.mode=="explore","cancel")
+	expect(not h.progress.rubbing_read and g.cast.swords and h.mode=="explore","cancel")
 	await dialogue("rubbing",1)
-	expect(not h.progress.three_swords,"postpone")
+	expect(not h.progress.rubbing_read,"postpone")
 	await wait_sim(23)
 	await dialogue("rubbing")
 	await wait_sim(58)
 	expect(g.cast.swords and h.progress.three_swords and h.mountain_step()==2,"learn")
 	if not g.cast.swords:return
-	expect(g.cast.swords.get_parent()==g.cast.hero and g.cast.swords.get_child_count()==3,"mount")
+	expect(g.cast.swords.get_parent()==g.cast.hero and g.cast.swords.blades.size()==3 and g.cast.swords.docked()==3,"mount")
 	tap(KEY_B)
-	expect(h.manuscript.size()==5 and h.manuscript[4].kind=="rubbing","fifth item")
+	expect(h.manuscript.size()==3+int(before.coin)+int(before.tea_leaf) and h.manuscript[-1].kind=="rubbing","rubbing follows held items")
 	tap(KEY_TAB)
 	expect(h.folio_page==1,"techniques")
 	tap(KEY_ESCAPE)
@@ -130,11 +131,12 @@ func climb():
 	tap(KEY_F)
 	await wait_sim(31)
 	expect(disk.progress.three_swords and g.cast.swords and g.cast.pos.distance_to(old)<.02,"resume trail")
-	expect(h.progress.coin and h.progress.pet and h.progress.tea_leaf and h.progress.rank=="S","resume first chapter")
+	expect(h.progress.coin==before.coin and h.progress.pet==before.pet and h.progress.tea_leaf==before.tea_leaf and h.progress.rank==before.rank,"resume first chapter")
 	await change("summit","cliff")
 
 func match_and_return():
 	var h=g.ink
+	var grade=h.progress.rank
 	examine_routes()
 	expect(g.cast.swords and g.cast.wenyan,"different opponent")
 	if not g.cast.swords:return
@@ -150,6 +152,7 @@ func match_and_return():
 	await wait_sim(9)
 	var a=g.cast
 	expect(a.duel and a.swords.docked()==3,"duel start")
+	await practice_course()
 	var forms=[]
 	for i in 2200:
 		if not a.duel:break
@@ -162,8 +165,6 @@ func match_and_return():
 	tap(KEY_F)
 	await wait_sim(9)
 	tap(KEY_1)
-	await wait_sim(9)
-	tap(KEY_F)
 	await wait_sim(12)
 	expect(a.duel and a.enemy_hp==100. and a.swords.docked()==3,"rematch")
 	await wait_sim(104)
@@ -192,7 +193,7 @@ func match_and_return():
 	walk(Vector2.ZERO)
 	print("WENYAN ",forms," result=",h.won," ",h.rank," HP=",a.hp," parries=",a.parries," returns=",a.waves.back_hits)
 	expect(h.won and h.speaker=="wenyan" and h.progress.cliff_rank!="","victory")
-	expect(h.progress.bamboo and h.progress.rank=="S" and h.progress.quest=="q4_done","independent rank")
+	expect(h.progress.bamboo and h.progress.rank==grade and h.progress.quest=="q4_done","independent rank")
 	if not h.won:return
 	tap(KEY_F)
 	await wait_sim(8)
@@ -209,13 +210,13 @@ func match_and_return():
 	await change("foothill","trail")
 	expect(g.cast.swords and g.land.permitted(g.cast.pos),"return to trail")
 	await change("downhill","ridge")
-	expect(not g.cast.swords and g.cast.enemy and not g.cast.wenyan,"Shen unchanged")
+	expect(g.cast.swords and g.cast.enemy and not g.cast.wenyan,"Shen unchanged")
 	walk(Vector2.LEFT)
 	await wait_sim(58)
 	walk(Vector2.ZERO)
 	await wait_sim(11)
 	await change("return","town")
-	expect(h.progress.cliff_rank!="" and h.progress.rank=="S" and not g.cast.swords,"town unchanged")
+	expect(h.progress.cliff_rank!="" and h.progress.rank==grade and not g.cast.swords,"town unchanged")
 	await change("enter","room")
 	expect(not g.cast.swords and h.progress.three_swords,"room unchanged")
 	await change("exit","town")

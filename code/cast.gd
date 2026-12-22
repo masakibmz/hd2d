@@ -5,6 +5,10 @@ signal sound(id:String, at:Vector3, gain_db:float)
 signal tremor(size:float)
 signal bark(key:String)
 signal result(won:bool, rank:String)
+signal lesson_saved(next:String)
+const Lessons=preload("res://code/lessons.gd")
+var lesson
+var story_match=false
 
 const Motion=preload("res://code/stride.gd")
 const CORE={"tea_master":7,"grocer":8,"taoist":9,"fisherman":10}
@@ -432,6 +436,8 @@ func reenter(location:Vector2):
 		sight.body=hero
 		sight.fallback=contour
 	duel=false
+	lesson=null
+	story_match=false
 	armed=world.arena
 	calm=0.
 	hero_hurt=0.
@@ -902,6 +908,7 @@ func sword_ui():
 
 func battle_ui():
 	var data=sword_ui()
+	if lesson:data.lesson=lesson.ui(self)
 	data.merge({"finish_age":finish_age if ending() else -1.,"victory":victory,"seconds":match_age,"parries":parries,"dodges":dodge_count,
 		"cool":cooldown,"cool_fraction":cooldown/VORTEX_COOLDOWN,
 		"vortex":vortex,"broken":foe_move=="broken" and state!="execute","can_finish":can_execute(),
@@ -953,6 +960,7 @@ func command(action:String,source=1):
 				elif charge==0:_light()
 				else:_discharge()
 		return
+	if lesson and not lesson.allows(action):return
 	if action=="art" and (art_cool>0. or state=="art"):return
 	if action=="taiji" and (not duel or cooldown>0.):return
 	if action=="dash" and duel and qi<12.:
@@ -1130,6 +1138,7 @@ func _grant_shield():
 	fx.shimmer(p,AQUA,1.38)
 	fx.pulse(_point(pos),1.16,GOLD,.32)
 	sound.emit("spark",p,-8.)
+	if lesson and air.mode=="mantle":lesson.contact(self,"mounted_ward")
 
 func _begin_form(act,kind):
 	_aim(WAVE_AIM if act=="wave" else 5.3 if act=="thrust" else 3.24,act!="swing")
@@ -1224,6 +1233,7 @@ func riding():
 	return ride_requested or ride_height>0.
 
 func toggle_ride():
+	if lesson and not lesson.allows("ride"):return
 	if air.mode in ["edict","rush","slip","mantle"] or air.lead_wave or air.return_lock>0.:
 		air.queued_space=not air.queued_space
 		return
@@ -1519,6 +1529,9 @@ func _cut():
 			_splinter(facing,swing)
 	if not duel or ending():return
 	if pos.distance_to(enemy_pos)>REACH[swing] or facing.dot(_toward(pos,enemy_pos))<(.48 if swing==4 else -.02):return
+	if lesson:
+		if state=="swing" and fx.style!=lesson.initial_style:lesson.contact(self,"blade")
+		if state=="art" and art_step==2 and shield>0.:lesson.contact(self,"shield")
 	if can_use_flight():flight.gain(self)
 	var guarding=foe_guard and foe_move=="recover"
 	var damage=[4.2,4.7,5.35,9.85,8.17][swing]
@@ -1594,6 +1607,7 @@ func _wave_contact(blade):
 	var harm=(13.6 if returned else 5.9+index*.84)*(.55 if guarding else 1.)
 	var chip=26. if returned else 6.8
 	if index==2 and not returned:fx.blossom(tip,axis)
+	if lesson and returned:lesson.contact(self,"reflect")
 	if returned:sound.emit("hit",tip,-5.)
 	else:_blade_sound(blade.style,"guard" if guarding else "body",index,tip)
 	fx.contact(tip,axis,1.26 if returned else .89)
@@ -1625,6 +1639,7 @@ func _execution_hit(index):
 	sound.emit("execute%d"%(index+1),tip,-4.)
 	pause_hit=maxf(pause_hit,[.076,.045,.113][index])
 	if index==2:
+		if lesson:lesson.contact(self,"finish")
 		_damage_foe(37.,0.)
 		if not ending():
 			posture=100.
@@ -1634,12 +1649,12 @@ func _execution_hit(index):
 
 func _damage_foe(damage,chip):
 	if ending():return
-	enemy_hp=maxf(0.,enemy_hp-damage)
+	enemy_hp=maxf(1. if lesson else 0.,enemy_hp-damage)
 	posture=maxf(0.,posture-chip)
 	if enemy_hp<=0.:
 		_finish(true)
 		return
-	if not fierce and enemy_hp<=50.:
+	if not lesson and not fierce and enemy_hp<=50.:
 		fierce=true
 		foe_step=0
 		bark.emit("half_hp")
@@ -1672,8 +1687,15 @@ func _set_foe(move):
 	foe_time=0.
 	foe_speed=0.
 
-func start_duel():
+func start_duel(checkpoint="done",story=false):
 	if not enemy or duel:return
+	story_match=story
+	_open_bout()
+	if checkpoint!="done":
+		lesson=Lessons.new(wenyan,checkpoint)
+		lesson.begin(self)
+
+func _open_bout():
 	warp(Vector2(-3.31,.84) if wenyan else Vector2(-2.01,.66))
 	enemy_pos=Vector2(2.64,-.81) if wenyan else Vector2(1.58,-.59)
 	if not world.permitted(enemy_pos,.29):enemy_pos=world.npcs.swordsman
@@ -1701,6 +1723,9 @@ func start_duel():
 	fierce=false
 	hero_hurt=0.
 	lock=.89
+	perfect=false
+	catch_time=1.
+	slow_rate=1.
 	duel=true
 	victory=false
 	grade=""
@@ -1764,7 +1789,8 @@ func _parry():
 	if fx.sheets:fx.sheets.play("parry",center,Vector2.RIGHT,1.12)
 	fx.parry_flare(center)
 	_impulse(_point(pos),-enemy_dir,"sword",1.32)
-	bark.emit("parry_success")
+	if lesson:lesson.contact(self,"parry")
+	else:bark.emit("parry_success")
 	foe_momentum= -enemy_dir*6.62
 	qi=minf(100.,qi+11.)
 	_damage_foe(4.8 if foe_kind==1 else 3.1,42. if foe_kind==1 else 34.)
@@ -1772,6 +1798,7 @@ func _parry():
 func _evade():
 	if can_use_flight():flight.gain(self)
 	perfect=true
+	if lesson:lesson.contact(self,"evade")
 	dodge_count+=1
 	qi=minf(100.,qi+16.)
 	qi_wait=0.
@@ -1817,6 +1844,7 @@ func _incoming(kind,axis,touched,graze,overrun=0.):
 		if kind in [0,1]:
 			rival_bind=_crossing(hero)
 			center=rival_bind
+		if lesson:lesson.contact(self,"guard")
 		qi-=cost
 		qi_wait=.639
 		if fx.sheets:fx.sheets.spark(center,axis)
@@ -1855,8 +1883,8 @@ func _incoming(kind,axis,touched,graze,overrun=0.):
 		sound.emit("hit",center,-4.5)
 		momentum=axis*(6.63 if kind==2 else 4.77)
 		speed=Vector2.ZERO
-		if hp>harm:bark.emit("player_hit")
-	hp=maxf(0.,hp-harm)
+		if not lesson and hp>harm:bark.emit("player_hit")
+	hp=maxf(1. if lesson else 0.,hp-harm)
 	invulnerable=.328
 	if hp<=0.:_finish(false)
 
@@ -1917,6 +1945,10 @@ func _foe_tick(dt):
 		foe_momentum*=loss
 	var d=pos.distance_to(enemy_pos)
 	var toward=_toward(enemy_pos,pos)
+	if lesson:
+		if foe_move=="idle":enemy_dir=toward
+		# The lesson alone schedules the next tell or exhaustion reset.
+		if foe_move not in ["tell","strike"]:return
 	match foe_move:
 		"defeat","win":
 			if finish_age>=1.79:
@@ -2066,6 +2098,7 @@ func tick(dt:float,active:bool):
 		var slowed=minf(sim,slow)
 		slow-=slowed
 		sim-=slowed*(1.-slow_rate)
+		if lesson and lesson.slow_now(self):sim*=Lessons.SLOW
 		intent.tick(sim)
 		glyph_age+=dt
 		focus=move_toward(focus,1. if state=="execute" else 0.,dt*(6.1 if state=="execute" else 3.33))
@@ -2129,3 +2162,4 @@ func tick(dt:float,active:bool):
 	if swords:swords.tick(self,step)
 	_combat_effects(step)
 	fx.end()
+	if active and lesson:lesson.tick(self,dt)

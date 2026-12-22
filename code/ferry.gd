@@ -173,7 +173,8 @@ func _preview():
 	# Standalone practice, with no reads or writes to either player file.
 	playing=true
 	ink.progress.merge({"quest":"q4_done","bamboo":true,"closing":true,"rank":"A",
-		"three_swords":preview in ["cliff","practice"]},true)
+		"rubbing_read":preview in ["cliff","practice"],"three_swords":preview in ["cliff","practice"],
+		"shen_lesson":"done","wen_lesson":"done"},true)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--sword="):
 			var key=arg.trim_prefix("--sword=")
@@ -230,11 +231,14 @@ func _window_mode(on:bool):
 
 # Keep the test override out of story flags, dialogue and save records.
 func _swords_enabled():
+	if cast.duel and cast.story_match:
+		if not cast.wenyan and not ink.progress.bamboo:return false
+		if cast.wenyan and ink.progress.cliff_rank=="":return true
 	return prefs.values.dev_swords if prefs.values.developer else ink.progress.three_swords
 
 func _sync_swords(awaken=false):
 	var enabled=_swords_enabled()
-	var district=land.map!="room" if prefs.values.developer else land.map in ["trail","cliff"]
+	var district=land.map!="room" if prefs.values.developer else land.map in ["ridge","trail","cliff"]
 	if not enabled:cast._land()
 	cast.ride_only=false
 	cast.set_swords(enabled and district,awaken)
@@ -370,6 +374,7 @@ func mount(id,location):
 		cast.bark.connect(ink.bark)
 		cast.sound.connect(music.play)
 		cast.result.connect(_duel_end)
+		cast.lesson_saved.connect(_lesson_saved)
 		air=Weather.new()
 		air.name="Breath"
 		land.root.add_child(air)
@@ -454,10 +459,15 @@ func _crossing_frame():
 	if DisplayServer.get_name()=="headless":await get_tree().process_frame
 	else:await RenderingServer.frame_post_draw
 
+func _lesson_saved(next):
+	ink.progress["wen_lesson" if cast.wenyan else "shen_lesson"]=next
+	_store(true)
+
 func _duel_end(won,rank):
 	_release_controls()
 	if not won:cast.heal()
 	ink.duel_result(won,rank)
+	_sync_swords()
 
 # Explicit saves, reload, replacement of a chapter and shutdown are barriers.
 # Regular walking and the first result frame need not block on disk rotation.
@@ -528,6 +538,13 @@ func _resume():
 	for key in ink.progress:
 		if record.progress.has(key) and typeof(record.progress[key])==typeof(ink.progress[key]):
 			ink.progress[key]=record.progress[key]
+	# Until R15 the mountain flag meant the rubbing had already been read.
+	var story=ink.progress
+	if not record.progress.has("rubbing_read"):story.rubbing_read=story.three_swords
+	if story.bamboo:
+		story.three_swords=true
+		story.shen_lesson="done"
+	if story.cliff_rank!="":story.wen_lesson="done"
 	_preference("weather")
 	var start=Vector2(record.x,record.z)
 	mount(record.map,start)
@@ -555,6 +572,7 @@ func _start():
 	playing=true
 	ink.progress=ink.FRESH.duplicate()
 	cast.equip(ink.blade_index())
+	_sync_swords()
 	ink.explore()
 	ink.districts.clear()
 	ink.banner("town")
@@ -606,7 +624,12 @@ func _action(key):
 		"duel":
 			ink.detail=false
 			ink.memo_age=16.
-			cast.start_duel()
+			_release_controls()
+			var story=preview==""
+			var checkpoint=ink.progress.wen_lesson if cast.wenyan else ink.progress.shen_lesson
+			cast.start_duel(checkpoint if story else "done",story)
+			_sync_swords()
+			_update_ui(0.)
 		"tea":
 			return_pos=cast.pos
 			tea=3.77
@@ -723,7 +746,7 @@ func _input(event):
 			rig.focus_bias=0.
 		return
 	if tea>0.:return
-	if key==KEY_SPACE and act=="":
+	if key==(KEY_SPACE if prefs.action_of(KEY_SPACE)=="" else KEY_COMMA):
 		if _swords_enabled() and land.map!="room":
 			if not cast.swords and not cast.busy and cast.state=="idle" and not cast.sit:
 				cast.set_swords(true)
@@ -732,7 +755,7 @@ func _input(event):
 		elif prefs.values.developer and not prefs.values.dev_swords:
 			ink.notice("请在设置的助战页开启三剑",1.33)
 		else:
-			ink.notice("屋内不宜御剑" if land.map=="room" else "先到残碑亭参悟三剑",1.33)
+			ink.notice("屋内不宜御剑" if land.map=="room" else "胜过沈霜后，方可御剑",1.33)
 		return
 	if key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
 		ink.equip(ink.blade_index()+(-1 if key==KEY_BRACKETLEFT else 1))
